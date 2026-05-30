@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSE Terminal - Architecture Blueprint</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+mermaid.initialize({
+    startOnLoad: true,
+    theme: 'neutral',
+    themeVariables: {
+        primaryColor: '#f5f5f5',
+        primaryTextColor: '#333',
+        primaryBorderColor: '#999',
+        lineColor: '#666',
+        secondaryColor: '#fafafa',
+        tertiaryColor: '#fff'
+    }
+});
+</script>
+<style>
+/* === RESET & BASE === */
+body {
+    margin: 0;
+    padding: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 11pt;
+    line-height: 1.6;
+    color: #333;
+    text-align: justify;
+    text-align-last: left;
+    string-set: doctitle "";
+}
+
+/* === PAGE SETUP === */
+@page {
+    size: A4;
+    margin: 2.5cm 2cm;
+    @top-center { content: string(doctitle); font-size: 9pt; color: #666; }
+    @bottom-center { content: counter(page); font-size: 9pt; }
+}
+@page :first { margin: 0; @top-center { content: none; } @bottom-center { content: none; } }
+@page cover { @top-center { content: none; } @bottom-center { content: none; } }
+@page toc { @top-center { content: none; } @bottom-center { content: none; } }
+
+.cover { page: cover; }
+.toc-page { page: toc; }
+
+/* === COVER - SWISS GRID STYLE === */
+.cover {
+    width: 210mm;
+    height: 297mm;
+    margin: 0;
+    position: relative;
+    overflow: hidden;
+    page-break-after: always;
+    background: #fafafa;
+}
+.cover::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 8mm;
+    height: 100%;
+    background: #1a1a2e;
+}
+.cover::after {
+    content: '';
+    position: absolute;
+    top: 40mm; right: 0;
+    width: 60mm;
+    height: 3px;
+    background: #c9a227;
+}
+.cover-grid {
+    position: absolute;
+    top: 0; right: 0;
+    width: 45%;
+    height: 100%;
+    background-image:
+        linear-gradient(rgba(200,200,200,0.3) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200,200,200,0.3) 1px, transparent 1px);
+    background-size: 15mm 15mm;
+}
+.cover-accent-top {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 4mm;
+    background: #1a1a2e;
+}
+.cover-accent-block {
+    position: absolute;
+    bottom: 60mm; right: 40mm;
+    width: 25mm;
+    height: 25mm;
+    border: 2px solid #c9a227;
+}
+.cover-accent-block-2 {
+    position: absolute;
+    bottom: 55mm; right: 35mm;
+    width: 25mm;
+    height: 25mm;
+    background: rgba(201, 162, 39, 0.15);
+}
+.cover-content {
+    position: absolute;
+    top: 50%;
+    left: 25mm;
+    transform: translateY(-50%);
+    width: 55%;
+    z-index: 10;
+}
+.cover-label {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 9pt;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 15mm;
+}
+.cover-title {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 32pt;
+    font-weight: 700;
+    color: #1a1a2e;
+    line-height: 1.2;
+    margin-bottom: 8mm;
+}
+.cover-subtitle {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 14pt;
+    font-weight: 300;
+    color: #555;
+    line-height: 1.4;
+    margin-bottom: 20mm;
+}
+.cover-meta {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 10pt;
+    color: #666;
+    line-height: 2;
+}
+.cover-meta strong {
+    color: #333;
+    font-weight: 600;
+}
+.cover-version {
+    position: absolute;
+    bottom: 25mm;
+    left: 25mm;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 9pt;
+    color: #999;
+    letter-spacing: 1px;
+}
+
+/* === TYPOGRAPHY === */
+h1 {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 20pt;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-top: 0;
+    margin-bottom: 0.8cm;
+    page-break-after: avoid;
+    string-set: doctitle content();
+    border-bottom: 2px solid #1a1a2e;
+    padding-bottom: 0.3cm;
+}
+h2 {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 14pt;
+    font-weight: 600;
+    color: #222;
+    margin-top: 0.8cm;
+    margin-bottom: 0.4cm;
+    page-break-after: avoid;
+}
+h3 {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 12pt;
+    font-weight: 600;
+    color: #333;
+    margin-top: 0.6cm;
+    margin-bottom: 0.3cm;
+    page-break-after: avoid;
+}
+h4 {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 11pt;
+    font-weight: 600;
+    color: #444;
+    margin-top: 0.4cm;
+    margin-bottom: 0.2cm;
+}
+p {
+    margin-bottom: 0.4cm;
+    orphans: 2;
+    widows: 2;
+}
+
+/* === TOC === */
+.toc-page { page-break-after: always; }
+.toc-title {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 20pt;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-bottom: 1cm;
+    border-bottom: 2px solid #1a1a2e;
+    padding-bottom: 0.3cm;
+}
+.toc { list-style: none; padding: 0; margin: 0; }
+.toc li { margin-bottom: 0.3cm; }
+.toc a {
+    color: #333;
+    text-decoration: none;
+    display: block;
+}
+.toc a::after {
+    content: leader('.') target-counter(attr(href url), page);
+}
+.toc-l1 { font-weight: 600; font-size: 11pt; }
+.toc-l2 { padding-left: 1cm; font-size: 10pt; }
+.toc-l3 { padding-left: 2cm; font-size: 9.5pt; color: #555; }
+
+/* === TABLES (Three-line style) === */
+table {
+    width: 100%;
+    max-width: 100%;
+    border-collapse: collapse;
+    margin: 0.6cm 0;
+    font-size: 10pt;
+    page-break-inside: auto;
+}
+thead { display: table-header-group; }
+tr { page-break-inside: avoid; }
+thead tr {
+    border-top: 2px solid #333;
+    border-bottom: 1px solid #333;
+}
+tbody tr:last-child { border-bottom: 2px solid #333; }
+th {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-weight: 600;
+    text-align: left;
+    padding: 0.3cm 0.2cm;
+    color: #222;
+}
+td {
+    padding: 0.25cm 0.2cm;
+    vertical-align: top;
+}
+caption {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-weight: 600;
+    text-align: left;
+    margin-bottom: 0.3cm;
+    color: #333;
+}
+caption::before {
+    content: attr(data-label) "  ";
+    font-weight: 700;
+}
+
+/* === FIGURES === */
+figure {
+    margin: 0.6cm 0;
+    page-break-inside: avoid;
+    text-align: center;
+}
+figure img, figure svg {
+    max-width: 90%;
+    max-height: 35vh;
+    height: auto;
+}
+figcaption {
+    font-size: 10pt;
+    color: #555;
+    margin-top: 0.3cm;
+    text-align: center;
+}
+figcaption::before {
+    content: attr(data-label) "  ";
+    font-weight: 600;
+}
+
+/* === MERMAID === */
+.mermaid {
+    margin: 0.5cm auto;
+    text-align: center;
+    max-width: 100%;
+}
+
+/* === CODE & PREFORMATTED === */
+pre {
+    background: #f5f5f5;
+    border: 1px solid #ddd;
+    padding: 0.4cm;
+    font-size: 9pt;
+    line-height: 1.4;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    max-width: 100%;
+    page-break-inside: avoid;
+}
+code {
+    font-family: 'Courier New', monospace;
+    font-size: 9.5pt;
+    background: #f5f5f5;
+    padding: 0.05cm 0.15cm;
+    word-break: break-word;
+}
+pre code { background: none; padding: 0; }
+
+/* === LISTS === */
+ul, ol { margin: 0.3cm 0; padding-left: 1cm; }
+li { margin-bottom: 0.15cm; }
+
+/* === UTILITY CLASSES === */
+.section { page-break-before: always; }
+.section:first-of-type { page-break-before: auto; }
+.no-break { page-break-inside: avoid; }
+
+/* === PREVENT OVERFLOW === */
+pre, table, figure, img, svg, .mermaid, blockquote {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+a { word-break: break-all; color: #333; }
+
+/* === ARCHITECTURE BOXES === */
+.arch-box {
+    border-left: 3px solid #1a1a2e;
+    padding-left: 0.6cm;
+    margin: 0.5cm 0;
+    page-break-inside: avoid;
+}
+.arch-box-title {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-weight: 600;
+    font-size: 11pt;
+    color: #1a1a2e;
+    margin-bottom: 0.2cm;
+}
+.arch-box-content { font-size: 10.5pt; }
+
+/* === PRIORITY TAGS === */
+.priority-high {
+    display: inline;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #8b0000;
+    border: 1px solid #8b0000;
+    padding: 0.05cm 0.2cm;
+    margin-left: 0.2cm;
+}
+.priority-medium {
+    display: inline;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #b8860b;
+    border: 1px solid #b8860b;
+    padding: 0.05cm 0.2cm;
+    margin-left: 0.2cm;
+}
+.priority-low {
+    display: inline;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #2e8b57;
+    border: 1px solid #2e8b57;
+    padding: 0.05cm 0.2cm;
+    margin-left: 0.2cm;
+}
+
+/* === PHASE HEADERS === */
+.phase-header {
+    background: #f5f5f5;
+    border-left: 4px solid #c9a227;
+    padding: 0.4cm 0.6cm;
+    margin: 0.6cm 0 0.4cm 0;
+    page-break-inside: avoid;
+}
+.phase-header h3 {
+    margin: 0;
+    color: #1a1a2e;
+}
+.phase-header .phase-meta {
+    font-size: 9.5pt;
+    color: #666;
+    margin-top: 0.1cm;
+}
+
+/* === API ENDPOINT TABLES === */
+.api-table td:first-child {
+    font-family: 'Courier New', monospace;
+    font-size: 9pt;
+    color: #1a1a2e;
+    white-space: nowrap;
+}
+.api-table .method-get { color: #2e8b57; font-weight: 600; }
+.api-table .method-post { color: #4169e1; font-weight: 600; }
+.api-table .method-put { color: #b8860b; font-weight: 600; }
+.api-table .method-delete { color: #8b0000; font-weight: 600; }
+
+/* === INFO BOXES === */
+.info-box {
+    background: #f8f8f8;
+    border: 1px solid #ddd;
+    padding: 0.4cm;
+    margin: 0.5cm 0;
+    font-size: 10pt;
+    page-break-inside: avoid;
+}
+.info-box-title {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-weight: 600;
+    margin-bottom: 0.2cm;
+    color: #444;
+}
+
+/* === METRICS GRID (using table) === */
+.metrics-table td {
+    text-align: center;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+.metrics-table .metric-value {
+    font-size: 18pt;
+    font-weight: 700;
+    color: #1a1a2e;
+}
+.metrics-table .metric-label {
+    font-size: 9pt;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== COVER ==================== -->
+<div class="cover">
+    <div class="cover-accent-top"></div>
+    <div class="cover-grid"></div>
+    <div class="cover-accent-block"></div>
+    <div class="cover-accent-block-2"></div>
+    <div class="cover-content">
+        <div class="cover-label">Architecture Blueprint</div>
+        <h1 class="cover-title" style="border:none; padding:0; margin:0; string-set:none;">DSE Terminal</h1>
+        <div class="cover-subtitle">Institutional-Grade Market Intelligence and Trading Platform for the Dhaka Stock Exchange</div>
+        <div class="cover-meta">
+            <strong>Document Type:</strong> Living Architecture Specification<br>
+            <strong>Version:</strong> 1.0<br>
+            <strong>Date:</strong> May 2026<br>
+            <strong>Classification:</strong> Engineering Reference Document
+        </div>
+    </div>
+    <div class="cover-version">CONFIDENTIAL &mdash; ENGINEERING DISTRIBUTION</div>
+</div>
+
+<!-- ==================== TABLE OF CONTENTS ==================== -->
+<div class="toc-page">
+    <div class="toc-title">Table of Contents</div>
+    <ul class="toc">
+        <li class="toc-l1"><a href="#sec1">1. Executive Summary</a></li>
+        <li class="toc-l2"><a href="#sec1-1">1.1 Platform Vision</a></li>
+        <li class="toc-l2"><a href="#sec1-2">1.2 Design Principles</a></li>
+        <li class="toc-l2"><a href="#sec1-3">1.3 Success Metrics</a></li>
+        <li class="toc-l1"><a href="#sec2">2. System Architecture Overview</a></li>
+        <li class="toc-l2"><a href="#sec2-1">2.1 High-Level Architecture</a></li>
+        <li class="toc-l2"><a href="#sec2-2">2.2 Service Mesh and Communication</a></li>
+        <li class="toc-l2"><a href="#sec2-3">2.3 Data Flow Architecture</a></li>
+        <li class="toc-l2"><a href="#sec2-4">2.4 Technology Stack Summary</a></li>
+        <li class="toc-l1"><a href="#sec3">3. Market Data Subsystem</a></li>
+        <li class="toc-l2"><a href="#sec3-1">3.1 Data Sources and Ingestion</a></li>
+        <li class="toc-l2"><a href="#sec3-2">3.2 Stream Processing Pipeline</a></li>
+        <li class="toc-l2"><a href="#sec3-3">3.3 WebSocket Distribution</a></li>
+        <li class="toc-l2"><a href="#sec3-4">3.4 Time-Series Storage</a></li>
+        <li class="toc-l2"><a href="#sec3-5">3.5 Market Data APIs</a></li>
+        <li class="toc-l1"><a href="#sec4">4. Analytics and Intelligence Engine</a></li>
+        <li class="toc-l2"><a href="#sec4-1">4.1 Analytics Architecture</a></li>
+        <li class="toc-l2"><a href="#sec4-2">4.2 Technical Indicators</a></li>
+        <li class="toc-l2"><a href="#sec4-3">4.3 Screening Engine</a></li>
+        <li class="toc-l2"><a href="#sec4-4">4.4 Fundamental Analysis</a></li>
+        <li class="toc-l1"><a href="#sec5">5. Trading and Execution System</a></li>
+        <li class="toc-l2"><a href="#sec5-1">5.1 OMS Architecture</a></li>
+        <li class="toc-l2"><a href="#sec5-2">5.2 Order Lifecycle</a></li>
+        <li class="toc-l2"><a href="#sec5-3">5.3 Portfolio Management</a></li>
+        <li class="toc-l2"><a href="#sec5-4">5.4 Broker Integration</a></li>
+        <li class="toc-l1"><a href="#sec6">6. User Management and Workspaces</a></li>
+        <li class="toc-l2"><a href="#sec6-1">6.1 Identity and Access</a></li>
+        <li class="toc-l2"><a href="#sec6-2">6.2 Multi-User Workspaces</a></li>
+        <li class="toc-l2"><a href="#sec6-3">6.3 Role-Based Permissions</a></li>
+        <li class="toc-l1"><a href="#sec7">7. AI Integration Architecture</a></li>
+        <li class="toc-l2"><a href="#sec7-1">7.1 AI Strategy Overview</a></li>
+        <li class="toc-l2"><a href="#sec7-2">7.2 RAG Pipeline</a></li>
+        <li class="toc-l2"><a href="#sec7-3">7.3 Conversational Interface</a></li>
+        <li class="toc-l2"><a href="#sec7-4">7.4 AI Safety and Compliance</a></li>
+        <li class="toc-l1"><a href="#sec8">8. Security and Compliance Framework</a></li>
+        <li class="toc-l2"><a href="#sec8-1">8.1 Security Architecture</a></li>
+        <li class="toc-l2"><a href="#sec8-2">8.2 BSEC Compliance</a></li>
+        <li class="toc-l2"><a href="#sec8-3">8.3 Audit and Surveillance</a></li>
+        <li class="toc-l1"><a href="#sec9">9. Infrastructure and DevOps</a></li>
+        <li class="toc-l2"><a href="#sec9-1">9.1 Cloud Infrastructure</a></li>
+        <li class="toc-l2"><a href="#sec9-2">9.2 CI/CD Pipeline</a></li>
+        <li class="toc-l2"><a href="#sec9-3">9.3 Monitoring and Observability</a></li>
+        <li class="toc-l1"><a href="#sec10">10. Frontend and Client Applications</a></li>
+        <li class="toc-l2"><a href="#sec10-1">10.1 Web Application</a></li>
+        <li class="toc-l2"><a href="#sec10-2">10.2 Desktop Terminal</a></li>
+        <li class="toc-l2"><a href="#sec10-3">10.3 Mobile Application</a></li>
+        <li class="toc-l1"><a href="#sec11">11. Implementation Roadmap</a></li>
+        <li class="toc-l2"><a href="#sec11-1">11.1 Phase 1: MVP</a></li>
+        <li class="toc-l2"><a href="#sec11-2">11.2 Phase 2: Analytics</a></li>
+        <li class="toc-l2"><a href="#sec11-3">11.3 Phase 3: Institutional</a></li>
+        <li class="toc-l2"><a href="#sec11-4">11.4 Phase 4: Ecosystem</a></li>
+        <li class="toc-l1"><a href="#sec12">12. Risk Analysis and Tradeoffs</a></li>
+        <li class="toc-l1"><a href="#sec13">13. Appendices</a></li>
+        <li class="toc-l2"><a href="#sec13-1">A. Technology Stack Detail</a></li>
+        <li class="toc-l2"><a href="#sec13-2">B. API Schema Reference</a></li>
+        <li class="toc-l2"><a href="#sec13-3">C. Database Schema Summary</a></li>
+    </ul>
+</div>
+
+<!-- ==================== SECTION 1: EXECUTIVE SUMMARY ==================== -->
+<div class="section" id="sec1">
+<h1>1. Executive Summary</h1>
+
+<p>This document presents the comprehensive architecture blueprint for <strong>DSE Terminal</strong>, an institutional-grade market intelligence and trading platform purpose-built for the Dhaka Stock Exchange (DSE) and Bangladesh capital markets. The platform is designed to deliver Bloomberg Terminal-equivalent functionality tailored to Bangladesh's regulatory environment, infrastructure constraints, trading volumes, and user behavior patterns.</p>
+
+<h2 id="sec1-1">1.1 Platform Vision</h2>
+
+<p>The DSE Terminal represents a generational leap in capital market technology for Bangladesh. While global platforms like Bloomberg Terminal, Refinitiv Eikon, and TradingView serve developed markets effectively, they lack critical adaptations for Bangladeshi market participants: DSE-specific instrument data, Bengali language support, BSEC compliance integration, local brokerage connectivity, and pricing models accessible to the domestic market.</p>
+
+<div class="arch-box">
+    <div class="arch-box-title">Core Value Propositions</div>
+    <div class="arch-box-content">
+        <ul>
+            <li><strong>Real-time DSE market data</strong> with sub-second latency, full order book depth, and institutional-grade tick history</li>
+            <li><strong>Unified trading workflows</strong> connecting retail investors, professional traders, brokers, and fund managers on a single platform</li>
+            <li><strong>AI-powered market intelligence</strong> with Bengali language support, automated research summaries, and personalized insights</li>
+            <li><strong>BSEC-compliant operations</strong> built-in audit trails, surveillance tools, and regulatory reporting from day one</li>
+            <li><strong>Scalable architecture</strong> designed for horizontal growth from MVP through enterprise-grade institutional deployment</li>
+        </ul>
+    </div>
+</div>
+
+<p>The platform targets four primary user segments, each with distinct workflows and feature requirements. Rather than building separate products, the architecture implements a unified core with adaptive user interfaces, permission-based feature gating, and AI-assisted workflow customization.</p>
+
+<table>
+    <caption data-label="Table 1">Primary User Segments and Characteristics</caption>
+    <thead>
+        <tr><th>Segment</th><th>Users</th><th>Primary Device</th><th>Key Workflows</th><th>Latency Sensitivity</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Retail Investors</td><td>~500K potential</td><td>Mobile (80%)</td><td>Watchlists, basic charts, news, portfolio</td><td>Low (seconds)</td></tr>
+        <tr><td>Professional Traders</td><td>~15K potential</td><td>Desktop + Mobile</td><td>Real-time execution, advanced charting, alerts</td><td>High (&lt;500ms)</td></tr>
+        <tr><td>Brokers &amp; Institutions</td><td>~300 firms</td><td>Desktop terminal</td><td>Client management, risk, compliance, OMS</td><td>Medium (&lt;1s)</td></tr>
+        <tr><td>Fund Managers</td><td>~200 AMCs</td><td>Desktop terminal</td><td>Research, screening, portfolio analytics</td><td>Low (seconds)</td></tr>
+    </tbody>
+</table>
+
+<h2 id="sec1-2">1.2 Design Principles</h2>
+
+<p>The architecture adheres to six foundational design principles that govern all technical decisions:</p>
+
+<p><strong>Principle 1: Regulatory-First Design.</strong> Every subsystem is designed with BSEC compliance as a primary requirement, not an afterthought. Audit trails, data retention, access controls, and surveillance capabilities are embedded at the architectural level.</p>
+
+<p><strong>Principle 2: Infrastructure Realism.</strong> The system is designed for Bangladesh's actual infrastructure: intermittent connectivity, mobile-dominant usage, moderate server costs, and limited peak capacity requirements (DSE daily turnover averages BDT 800 crore-1200 crore, substantially lower than major global exchanges).</p>
+
+<p><strong>Principle 3: Progressive Disclosure.</strong> The user interface adapts complexity based on user type and experience. Retail investors see simplified workflows; institutional users access full professional toolsets. AI assists in bridging the knowledge gap.</p>
+
+<p><strong>Principle 4: Event-Driven Core.</strong> The backend employs event-driven architecture throughout, enabling real-time data propagation, loose service coupling, and horizontal scalability without architectural rewrites.</p>
+
+<p><strong>Principle 5: API-First Development.</strong> All functionality is exposed through versioned APIs, enabling third-party integrations, mobile applications, and future ecosystem expansion.</p>
+
+<p><strong>Principle 6: AI-Native Workflows.</strong> Artificial intelligence is not bolted on as a feature but integrated as a core platform capability, with dedicated infrastructure for inference, RAG, and model orchestration.</p>
+
+<h2 id="sec1-3">1.3 Success Metrics</h2>
+
+<p>The following metrics define platform success across four dimensions: performance, adoption, reliability, and business outcomes.</p>
+
+<table>
+    <caption data-label="Table 2">Platform Success Metrics</caption>
+    <thead>
+        <tr><th>Dimension</th><th>Metric</th><th>Phase 1 Target</th><th>Phase 2 Target</th><th>Phase 4 Target</th></tr>
+    </thead>
+    <tbody>
+        <tr><td rowspan="3">Performance</td><td>Quote latency (p99)</td><td>&lt; 2 seconds</td><td>&lt; 500ms</td><td>&lt; 100ms</td></tr>
+        <tr><td>API response time (p99)</td><td>&lt; 500ms</td><td>&lt; 200ms</td><td>&lt; 50ms</td></tr>
+        <tr><td>WebSocket message throughput</td><td>1K msg/sec</td><td>10K msg/sec</td><td>50K msg/sec</td></tr>
+        <tr><td rowspan="2">Adoption</td><td>Registered users</td><td>50,000</td><td>200,000</td><td>1,000,000</td></tr>
+        <tr><td>Daily active users</td><td>10,000</td><td>50,000</td><td>250,000</td></tr>
+        <tr><td rowspan="2">Reliability</td><td>Platform uptime</td><td>99.5%</td><td>99.9%</td><td>99.95%</td></tr>
+        <tr><td>Data accuracy</td><td>99.9%</td><td>99.99%</td><td>99.999%</td></tr>
+        <tr><td rowspan="2">Business</td><td>Broker integrations</td><td>5</td><td>20</td><td>50+</td></tr>
+        <tr><td>Institutional clients</td><td>0</td><td>10</td><td>100+</td></tr>
+    </tbody>
+</table>
+
+</div>
+
+<!-- ==================== SECTION 2: SYSTEM ARCHITECTURE ==================== -->
+<div class="section" id="sec2">
+<h1>2. System Architecture Overview</h1>
+
+<p>The DSE Terminal employs a microservices architecture organized around business domains, communicating through asynchronous event streams and synchronous API gateways. This section presents the high-level architecture, service boundaries, communication patterns, and technology selections.</p>
+
+<h2 id="sec2-1">2.1 High-Level Architecture</h2>
+
+<p>The system is decomposed into eight primary service domains, each encapsulating a bounded context with independent deployment, scaling, and data ownership. An API gateway serves as the unified entry point for all client applications.</p>
+
+<figure id="fig-1">
+<div class="mermaid">
+flowchart LR
+    A[Client Apps] --> B[API Gateway]
+    B --> C[Auth Service]
+    B --> D[Market Data Service]
+    B --> E[Trading Service]
+    B --> F[Analytics Service]
+    B --> G[AI Service]
+    B --> H[User Service]
+    B --> I[Notification Service]
+    D --> J[(TimescaleDB)]
+    E --> K[(PostgreSQL)]
+    F --> J
+    G --> L[(Vector DB)]
+    H --> K
+</div>
+<figcaption data-label="Figure 1">High-Level Service Architecture</figcaption>
+</figure>
+
+<p>The architecture follows a <strong>hybrid communication model</strong>: synchronous REST/gRPC for request-response operations (order placement, user queries) and asynchronous event streaming for real-time data propagation (market data ticks, order status updates). This hybrid approach optimizes for both low-latency trading workflows and scalable data distribution.</p>
+
+<div class="arch-box">
+    <div class="arch-box-title">Service Domain Descriptions</div>
+    <div class="arch-box-content">
+        <p><strong>API Gateway.</strong> Kong or AWS API Gateway. Rate limiting, authentication, request routing, SSL termination, and API versioning. Single entry point for web, mobile, and desktop clients.</p>
+        <p><strong>Authentication Service.</strong> OAuth2/OIDC identity provider. JWT token issuance, MFA verification, session management, and SSO integration for institutional clients.</p>
+        <p><strong>Market Data Service.</strong> Real-time and historical market data ingestion, normalization, storage, and distribution. Core dependency for all other services.</p>
+        <p><strong>Trading Service.</strong> Order management system (OMS). Order validation, lifecycle management, portfolio tracking, and broker integration.</p>
+        <p><strong>Analytics Service.</strong> Technical indicator computation, screening engine, fundamental analysis, and chart data preparation.</p>
+        <p><strong>AI Service.</strong> LLM orchestration, RAG pipeline, embedding generation, conversational interface, and AI workflow automation.</p>
+        <p><strong>User Service.</strong> User profiles, workspace management, role-based access control, and institutional tenant isolation.</p>
+        <p><strong>Notification Service.</strong> Multi-channel alert delivery (push, SMS, email, in-app), alert configuration, and notification batching.</p>
+    </div>
+</div>
+
+<h2 id="sec2-2">2.2 Service Mesh and Communication</h2>
+
+<p>Inter-service communication employs two patterns based on operational requirements:</p>
+
+<table>
+    <caption data-label="Table 3">Communication Patterns by Use Case</caption>
+    <thead>
+        <tr><th>Pattern</th><th>Protocol</th><th>Use Cases</th><th>Justification</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Synchronous</td><td>gRPC + Protocol Buffers</td><td>Order placement, auth verification, user queries</td><td>Low latency, strong typing, request-response semantics</td></tr>
+        <tr><td>Asynchronous</td><td>Redis Streams / Kafka</td><td>Market data ticks, order updates, notifications</td><td>Decoupling, backpressure handling, replay capability</td></tr>
+        <tr><td>Pub/Sub</td><td>Redis Pub/Sub</td><td>Real-time WebSocket broadcasts</td><td>Low overhead, fan-out to many subscribers</td></tr>
+    </tbody>
+</table>
+
+<p><strong>gRPC</strong> is selected over REST for internal service communication due to its binary serialization (reducing payload size by 60-80%), HTTP/2 multiplexing, and strongly typed contracts via Protocol Buffers. The API Gateway translates external REST/WebSocket calls into internal gRPC where appropriate.</p>
+
+<p><strong>Redis Streams</strong> serves as the primary event backbone for Phase 1-2, with a migration path to Kafka for Phase 3+ when throughput requirements exceed Redis cluster capacity. This decision prioritizes operational simplicity: a single Redis cluster handles caching, session storage, rate limiting, and event streaming, reducing infrastructure complexity during early phases.</p>
+
+<h2 id="sec2-3">2.3 Data Flow Architecture</h2>
+
+<p>Three primary data flows traverse the system: market data ingestion and distribution, order execution and lifecycle management, and user query and analytics retrieval.</p>
+
+<h3>Market Data Flow</h3>
+
+<figure id="fig-2">
+<div class="mermaid">
+flowchart LR
+    A[DSE Feed] --> B[Ingestion Gateway]
+    B --> C[Normalization]
+    C --> D[Stream Router]
+    D --> E[Time-Series DB]
+    D --> F[Cache Layer]
+    F --> G[WebSocket Hub]
+    G --> H[Clients]
+</div>
+<figcaption data-label="Figure 2">Market Data Flow Pipeline</figcaption>
+</figure>
+
+<p>Market data enters through the Ingestion Gateway, which normalizes DSE-specific formats into canonical internal representations. The Stream Router duplicates data to both persistent storage (TimescaleDB) and the hot cache layer (Redis). WebSocket Hub subscribes to cache updates and fans out to connected clients based on their subscription profiles.</p>
+
+<h3>Order Execution Flow</h3>
+
+<figure id="fig-3">
+<div class="mermaid">
+flowchart LR
+    A[Client] --> B[API Gateway]
+    B --> C[Auth Check]
+    C --> D[OMS Core]
+    D --> E[Risk Engine]
+    E --> F[Broker Adapter]
+    F --> G[DSE Trading System]
+    D --> H[Event Stream]
+    H --> I[Portfolio Service]
+    H --> J[Notification Service]
+</div>
+<figcaption data-label="Figure 3">Order Execution Data Flow</figcaption>
+</figure>
+
+<p>Order placement follows a validated execution path: authentication, risk checks (position limits, available balance), broker routing, and DSE submission. All state transitions emit domain events consumed by portfolio tracking, notification delivery, and audit logging services.</p>
+
+<h2 id="sec2-4">2.4 Technology Stack Summary</h2>
+
+<table>
+    <caption data-label="Table 4">Core Technology Stack</caption>
+    <thead>
+        <tr><th>Layer</th><th>Technology</th><th>Alternative</th><th>Rationale</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Frontend Web</td><td>Next.js 14 + TypeScript</td><td>Remix</td><td>SSR, App Router, Vercel deployment</td></tr>
+        <tr><td>Frontend Desktop</td><td>Electron + Next.js</td><td>Tauri</td><td>Code sharing with web, native API access</td></tr>
+        <tr><td>Frontend Mobile</td><td>React Native</td><td>Flutter</td><td>TypeScript ecosystem, team expertise</td></tr>
+        <tr><td>API Gateway</td><td>Kong</td><td>AWS API Gateway</td><td>Self-hosted, plugin ecosystem</td></tr>
+        <tr><td>Backend Services</td><td>NestJS (Node.js)</td><td>Go microservices</td><td>Rapid development, TS ecosystem</td></tr>
+        <tr><td>Real-Time Services</td><td>Go</td><td>Rust</td><td>Low latency, concurrent connections</td></tr>
+        <tr><td>Event Streaming</td><td>Redis Streams</td><td>Kafka</td><td>Operational simplicity, multi-purpose</td></tr>
+        <tr><td>Primary Database</td><td>PostgreSQL 16</td><td>MySQL 8</td><td>JSON support, advanced indexing</td></tr>
+        <tr><td>Time-Series DB</td><td>TimescaleDB</td><td>InfluxDB</td><td>SQL interface, PostgreSQL extension</td></tr>
+        <tr><td>Cache Layer</td><td>Redis Cluster</td><td>Memcached</td><td>Data structures, persistence, streams</td></tr>
+        <tr><td>Vector Database</td><td>pgvector</td><td>Pinecone</td><td>PostgreSQL extension, self-hosted</td></tr>
+        <tr><td>Search Engine</td><td>Elasticsearch</td><td>Meilisearch</td><td>Full-text, aggregation, Bengali support</td></tr>
+        <tr><td>Message Queue</td><td>BullMQ (Redis)</td><td>RabbitMQ</td><td>Delayed jobs, rate limiting</td></tr>
+        <tr><td>Container Platform</td><td>Kubernetes</td><td>Docker Swarm</td><td>Industry standard, auto-scaling</td></tr>
+        <tr><td>Cloud Provider</td><td>AWS</td><td>Azure / Local DC</td><td>Broadest service ecosystem</td></tr>
+        <tr><td>IaC</td><td>Terraform + Helm</td><td>Pulumi</td><td>Declarative, state management</td></tr>
+        <tr><td>Observability</td><td>Grafana + Prometheus + Loki</td><td>Datadog</td><td>Open source, cost-effective</td></tr>
+        <tr><td>AI/LLM</td><td>OpenAI API + Claude</td><td>Self-hosted Llama</td><td>Quality, speed, Bengali capability</td></tr>
+    </tbody>
+</table>
+
+</div>
+
+
+<!-- ==================== SECTION 3: MARKET DATA ==================== -->
+<div class="section" id="sec3">
+<h1>3. Market Data Subsystem</h1>
+
+<p>The Market Data Subsystem is the foundational platform component responsible for ingesting, normalizing, storing, and distributing all market data from the Dhaka Stock Exchange. It serves as the primary data backbone upon which analytics, trading, and AI services depend. This subsystem must guarantee data accuracy, sub-second latency for real-time distribution, and efficient storage for historical analysis.</p>
+
+<h2 id="sec3-1">3.1 Data Sources and Ingestion</h2>
+
+<h3>Primary Data Sources</h3>
+
+<p>The platform integrates with multiple data sources to construct a comprehensive market data universe. The DSE provides the primary feed through their market data API, supplemented by manual data entry workflows for corporate actions and reference data.</p>
+
+<table>
+    <caption data-label="Table 5">Market Data Sources and Specifications</caption>
+    <thead>
+        <tr><th>Data Source</th><th>Data Type</th><th>Update Frequency</th><th>Delivery Method</th><th>Availability</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>DSE Real-Time Feed</td><td>Quotes, trades, order book</td><td>Real-time (tick)</td><td>TCP multicast / API</td><td>Trading hours</td></tr>
+        <tr><td>DSE End-of-Day</td><td>OHLCV, settlement prices</td><td>Daily</td><td>FTP / API</td><td>Post-market</td></tr>
+        <tr><td>DSE Reference Data</td><td>Instruments, corporate actions</td><td>Event-driven</td><td>API / Manual</td><td>As published</td></tr>
+        <tr><td>Bangladesh Bank</td><td>USD/BDT rate, policy rates</td><td>Daily</td><td>API / Scraping</td><td>Business days</td></tr>
+        <tr><td>Company Filings</td><td>Financial statements, disclosures</td><td>Event-driven</td><td>Manual / OCR</td><td>As filed</td></tr>
+        <tr><td>News Sources</td><td>Market news, announcements</td><td>Continuous</td><td>RSS / API</td><td>24/7</td></tr>
+    </tbody>
+</table>
+
+<h3>Ingestion Architecture</h3>
+
+<p>The Ingestion Gateway is implemented as a standalone service in Go, optimized for low-latency network I/O. It maintains persistent TCP connections to DSE feed handlers, applying backpressure management and automatic reconnection with exponential backoff.</p>
+
+<div class="arch-box">
+    <div class="arch-box-title">Ingestion Gateway Components</div>
+    <div class="arch-box-content">
+        <p><strong>Feed Handler.</strong> Manages physical connectivity to DSE data sources. Implements heartbeat monitoring, connection pooling, and failover to backup feeds. Protocol adapters translate DSE binary/text formats into internal canonical JSON.</p>
+        <p><strong>Normalizer.</strong> Transforms source-specific formats into canonical market data events. Handles field mapping, data type conversion, symbol resolution (ISIN to internal ticker), and timestamp normalization to UTC+6 (Dhaka time).</p>
+        <p><strong>Validator.</strong> Applies schema validation, range checks (e.g., price within circuit breaker limits), and sequence number validation to detect gaps or duplicates.</p>
+        <p><strong>Enricher.</strong> Adds derived fields: percentage change, volume-weighted metrics, sector classification, and Shariah compliance flags.</p>
+    </div>
+</div>
+
+<h2 id="sec3-2">3.2 Stream Processing Pipeline</h2>
+
+<p>After ingestion and normalization, market data enters the Stream Processing Pipeline, which performs real-time computations and routes data to appropriate consumers.</p>
+
+<figure id="fig-4">
+<div class="mermaid">
+flowchart LR
+    A[Ingestion Gateway] --> B[Stream Processor]
+    B --> C[OHLC Aggregator]
+    B --> D[Index Calculator]
+    B --> E[Alert Evaluator]
+    C --> F[(TimescaleDB)]
+    D --> F
+    E --> G[Notification Service]
+    B --> H[WebSocket Hub]
+</div>
+<figcaption data-label="Figure 4">Stream Processing Pipeline</figcaption>
+</figure>
+
+<p><strong>OHLC Aggregator.</strong> Maintains running open-high-low-close bars across multiple timeframes (1min, 5min, 15min, 1hr, 1d). Uses sliding window algorithms with Redis-backed state for fault tolerance. Produces completed bars to TimescaleDB and real-time incomplete bars to the hot cache.</p>
+
+<p><strong>Index Calculator.</strong> Recomputes DSEX, DSES, DS30, and sector indices on each constituent price change. Implements free-float market capitalization weighting per DSE methodology. Publishes index values with constituent contribution breakdowns.</p>
+
+<p><strong>Alert Evaluator.</strong> Evaluates user-configured price, volume, and technical alerts against incoming tick data. Uses an inverted index for efficient alert matching (O(1) lookup per tick). Triggered alerts are queued for notification delivery.</p>
+
+<h2 id="sec3-3">3.3 WebSocket Distribution</h2>
+
+<p>Real-time data delivery to clients uses a custom WebSocket Hub implemented in Go, designed to handle 100,000+ concurrent connections with minimal memory footprint.</p>
+
+<h3>WebSocket Hub Architecture</h3>
+
+<table>
+    <caption data-label="Table 6">WebSocket Hub Specifications</caption>
+    <thead>
+        <tr><th>Parameter</th><th>Phase 1</th><th>Phase 2</th><th>Phase 4</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Concurrent connections</td><td>10,000</td><td>50,000</td><td>200,000</td></tr>
+        <tr><td>Messages per second</td><td>5,000</td><td>25,000</td><td>100,000</td></tr>
+        <tr><td>Memory per connection</td><td colspan="3">~8 KB (including buffers)</td></tr>
+        <tr><td>Latency (p99)</td><td>&lt; 200ms</td><td>&lt; 100ms</td><td>&lt; 50ms</td></tr>
+        <tr><td>Instance type (AWS)</td><td>c6i.2xlarge</td><td>c6i.4xlarge x2</td><td>c6i.8xlarge x4</td></tr>
+    </tbody>
+</table>
+
+<p>The hub implements <strong>topic-based subscription</strong>: clients subscribe to specific instruments, indices, or sectors. Messages are fanned out only to relevant subscribers, reducing bandwidth consumption. Subscriptions are managed through Redis Pub/Sub channels, enabling horizontal scaling across multiple hub instances.</p>
+
+<h3>Subscription Protocol</h3>
+
+<p>Clients subscribe via JSON control messages:</p>
+
+<pre><code>// Subscription request
+{
+  "action": "subscribe",
+  "channels": ["quotes:DSEX", "trades:RECKITTBANG", "orderbook:ACI"],
+  "compression": true
+}
+
+// Market data update (server to client)
+{
+  "channel": "quotes:DSEX",
+  "type": "quote",
+  "data": {
+    "symbol": "DSEX",
+    "price": 6324.15,
+    "change": 12.40,
+    "changePercent": 0.20,
+    "timestamp": "2026-05-27T10:23:45+06:00"
+  }
+}</code></pre>
+
+<h2 id="sec3-4">3.4 Time-Series Storage</h2>
+
+<p>Historical market data is stored in TimescaleDB, a PostgreSQL extension optimized for time-series workloads. This choice provides SQL query capabilities, PostgreSQL ecosystem compatibility, and Hypertable automatic partitioning.</p>
+
+<h3>Storage Schema</h3>
+
+<p>Key hypertables and their retention policies:</p>
+
+<table>
+    <caption data-label="Table 7">Time-Series Storage Schema</caption>
+    <thead>
+        <tr><th>Hypertable</th><th>Granularity</th><th>Retention</th><th>Compression</th><th>Estimated Size</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>ticks</td><td>Individual trades</td><td>90 days</td><td>After 7 days</td><td>50 GB/year</td></tr>
+        <tr><td>ohlc_1m</td><td>1-minute bars</td><td>2 years</td><td>After 30 days</td><td>15 GB/year</td></tr>
+        <tr><td>ohlc_5m</td><td>5-minute bars</td><td>5 years</td><td>After 30 days</td><td>5 GB/year</td></tr>
+        <tr><td>ohlc_1d</td><td>Daily bars</td><td>Indefinite</td><td>After 90 days</td><td>1 GB/year</td></tr>
+        <tr><td>orderbook_snapshots</td><td>Top 5 levels</td><td>30 days</td><td>After 1 day</td><td>100 GB/year</td></tr>
+    </tbody>
+</table>
+
+<p>Continuous aggregates automatically maintain pre-computed OHLC data across timeframes, eliminating expensive aggregation queries at query time. Compression uses TimescaleDB's native columnar compression, achieving 80-90% storage reduction for tick data.</p>
+
+<h2 id="sec3-5">3.5 Market Data APIs</h2>
+
+<p>The Market Data Service exposes REST APIs for historical data retrieval and WebSocket endpoints for real-time streaming. All APIs are versioned (v1, v2) with backward compatibility guarantees within major versions.</p>
+
+<table class="api-table">
+    <caption data-label="Table 8">Market Data REST API Endpoints</caption>
+    <thead>
+        <tr><th>Endpoint</th><th>Method</th><th>Description</th><th>Latency Target</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>/api/v1/quotes/:symbol</td><td class="method-get">GET</td><td>Current quote snapshot</td><td>&lt; 50ms</td></tr>
+        <tr><td>/api/v1/quotes/batch</td><td class="method-post">POST</td><td>Batch quote retrieval</td><td>&lt; 100ms</td></tr>
+        <tr><td>/api/v1/ohlc/:symbol</td><td class="method-get">GET</td><td>Historical OHLC data</td><td>&lt; 200ms</td></tr>
+        <tr><td>/api/v1/orderbook/:symbol</td><td class="method-get">GET</td><td>Order book snapshot</td><td>&lt; 50ms</td></tr>
+        <tr><td>/api/v1/indices</td><td class="method-get">GET</td><td>All index values</td><td>&lt; 50ms</td></tr>
+        <tr><td>/api/v1/corporate-actions</td><td class="method-get">GET</td><td>Dividends, rights, AGMs</td><td>&lt; 100ms</td></tr>
+        <tr><td>/api/v1/market-summary</td><td class="method-get">GET</td><td>Market breadth, turnover</td><td>&lt; 100ms</td></tr>
+        <tr><td>/api/v1/search</td><td class="method-get">GET</td><td>Instrument search</td><td>&lt; 50ms</td></tr>
+    </tbody>
+</table>
+
+<h3>Scalability Considerations</h3>
+
+<p>The Market Data Subsystem scales horizontally through several mechanisms:</p>
+
+<ul>
+    <li><strong>Read replicas.</strong> TimescaleDB read replicas handle historical data queries, separating read workload from write ingestion.</li>
+    <li><strong>WebSocket sharding.</strong> Clients are routed to specific WebSocket hub instances by instrument hash, enabling linear scaling.</li>
+    <li><strong>CDN caching.</strong> Static reference data (instrument lists, corporate actions) is cached at CDN edge locations.</li>
+    <li><strong>Compression.</strong> WebSocket messages use per-message deflate compression, reducing payload sizes by 70-80%.</li>
+</ul>
+
+<h3>Failover Strategy</h3>
+
+<p>The subsystem implements multi-layer failover: dual feed handlers with automatic failover (&lt; 5 second detection), Redis Sentinel for cache layer high availability, and TimescaleDB streaming replication with automatic failover via Patroni. During DSE trading halts or feed interruptions, the system serves last-known-good data with explicit staleness indicators.</p>
+
+</div>
+
+<!-- ==================== SECTION 4: ANALYTICS ==================== -->
+<div class="section" id="sec4">
+<h1>4. Analytics and Intelligence Engine</h1>
+
+<p>The Analytics and Intelligence Engine transforms raw market data into actionable insights through technical indicators, fundamental analysis, screening capabilities, and chart visualization data. It serves as the analytical backbone for traders, analysts, and fund managers.</p>
+
+<h2 id="sec4-1">4.1 Analytics Architecture</h2>
+
+<p>The analytics service follows a compute-on-demand model with intelligent caching. Indicator calculations are triggered by user requests and cached based on popularity; pre-computation is reserved for heavily accessed indicators on liquid instruments.</p>
+
+<figure id="fig-5">
+<div class="mermaid">
+flowchart LR
+    A[Client Request] --> B[Cache Check]
+    B -->|Hit| C[Return Cached]
+    B -->|Miss| D[Compute Engine]
+    D --> E[Indicator Library]
+    E --> F[(TimescaleDB)]
+    D --> G[Cache Store]
+    G --> C
+</div>
+<figcaption data-label="Figure 5">Analytics Computation Flow</figcaption>
+</figure>
+
+<p><strong>Cache Strategy.</strong> Computed indicators are cached in Redis with time-to-live (TTL) based on timeframe: 1-minute indicators expire after 2 minutes, daily indicators after 24 hours. Cache keys incorporate symbol, timeframe, indicator parameters, and computation timestamp for deterministic invalidation.</p>
+
+<p><strong>Compute Engine.</strong> Indicator calculations are executed in a sandboxed WebAssembly runtime, enabling user-defined custom indicators without security risks. Built-in indicators are implemented in Rust for performance, compiled to WASM, and loaded dynamically.</p>
+
+<h2 id="sec4-2">4.2 Technical Indicators</h2>
+
+<p>The platform provides a comprehensive library of technical indicators organized by category. All indicators support real-time incremental computation, updating their values on each new tick without full historical recalculation.</p>
+
+<table>
+    <caption data-label="Table 9">Technical Indicator Library</caption>
+    <thead>
+        <tr><th>Category</th><th>Indicators</th><th>Implementation</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Trend</td><td>SMA, EMA, WMA, DEMA, TEMA, HMA, ZLEMA</td><td>Rust WASM</td></tr>
+        <tr><td>Momentum</td><td>RSI, MACD, Stochastic, CCI, Williams %R, MFI</td><td>Rust WASM</td></tr>
+        <tr><td>Volatility</td><td>Bollinger Bands, ATR, Keltner Channels, Donchian Channels</td><td>Rust WASM</td></tr>
+        <tr><td>Volume</td><td>OBV, VWAP, Volume Profile, Chaikin Money Flow</td><td>Rust WASM</td></tr>
+        <tr><td>Pattern</td><td>Candlestick patterns (20+), Support/Resistance detection</td><td>Python</td></tr>
+        <tr><td>Custom</td><td>User-defined via formula editor</td><td>JavaScript/WASM</td></tr>
+    </tbody>
+</table>
+
+<h3>Real-Time Incremental Computation</h3>
+
+<p>Rolling window indicators (SMA, RSI, VWAP) maintain internal state and update incrementally on each price update, achieving O(1) update complexity. This ensures that real-time chart updates occur in under 10ms regardless of lookback period length.</p>
+
+<h2 id="sec4-3">4.3 Screening Engine</h2>
+
+<p>The Screening Engine enables users to filter DSE-listed instruments based on technical, fundamental, and market criteria. Screens can be saved, scheduled, and alerted upon trigger.</p>
+
+<h3>Screen Types</h3>
+
+<table>
+    <caption data-label="Table 10">Screening Capabilities by Phase</caption>
+    <thead>
+        <tr><th>Screen Type</th><th>Criteria</th><th>Phase</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Price &amp; Volume</td><td>Price change, volume spike, 52-week high/low, above/below MA</td><td>1</td></tr>
+        <tr><td>Technical</td><td>RSI range, MACD crossover, Bollinger squeeze, pattern detection</td><td>2</td></tr>
+        <tr><td>Fundamental</td><td>P/E ratio, EPS growth, ROE, debt/equity, dividend yield</td><td>2</td></tr>
+        <tr><td>Sector</td><td>Sector performance, sector-relative strength</td><td>2</td></tr>
+        <tr><td>Combined</td><td>Technical + fundamental composite scoring</td><td>3</td></tr>
+        <tr><td>AI-Assisted</td><td>Natural language screen creation, AI-suggested criteria</td><td>3</td></tr>
+    </tbody>
+</table>
+
+<h3>Screen Execution</h3>
+
+<p>Screen queries are translated into optimized SQL for execution against TimescaleDB continuous aggregates. Simple screens execute in under 500ms; complex multi-criteria screens complete in under 2 seconds. Popular screens are pre-computed every 5 minutes during trading hours.</p>
+
+<h2 id="sec4-4">4.4 Fundamental Analysis</h2>
+
+<p>Fundamental data integration combines manually entered financial statements with computed analytical ratios and peer comparisons. Data entry workflows support OCR-assisted upload of company annual reports with AI-powered data extraction.</p>
+
+<h3>Data Structure</h3>
+
+<table>
+    <caption data-label="Table 11">Fundamental Data Points</caption>
+    <thead>
+        <tr><th>Category</th><th>Data Points</th><th>Update Frequency</th><th>Source</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Income Statement</td><td>Revenue, COGS, operating profit, net profit, EPS</td><td>Quarterly</td><td>Manual / OCR</td></tr>
+        <tr><td>Balance Sheet</td><td>Assets, liabilities, equity, cash, debt</td><td>Quarterly</td><td>Manual / OCR</td></tr>
+        <tr><td>Cash Flow</td><td>Operating, investing, financing cash flows</td><td>Quarterly</td><td>Manual / OCR</td></tr>
+        <tr><td>Valuation Ratios</td><td>P/E, P/B, EV/EBITDA, dividend yield</td><td>Daily (computed)</td><td>Computed</td></tr>
+        <tr><td>Growth Metrics</td><td>Revenue growth, profit growth, EPS growth (YoY, QoQ)</td><td>Quarterly</td><td>Computed</td></tr>
+        <tr><td>Profitability</td><td>ROE, ROA, gross margin, net margin</td><td>Quarterly</td><td>Computed</td></tr>
+        <tr><td>Leverage</td><td>Debt/equity, interest coverage</td><td>Quarterly</td><td>Computed</td></tr>
+    </tbody>
+</table>
+
+<h3>AI-Powered Data Extraction</h3>
+
+<p>Annual report PDFs uploaded by data entry staff are processed through an AI pipeline: PDF text extraction (PDFPlumber), table detection and extraction, LLM-based field mapping to standard schema, and human review interface for validation. This reduces data entry time by approximately 70% while maintaining accuracy.</p>
+
+</div>
+
+
+<!-- ==================== SECTION 5: TRADING ==================== -->
+<div class="section" id="sec5">
+<h1>5. Trading and Execution System</h1>
+
+<p>The Trading and Execution System is the platform's mission-critical component, handling order lifecycle management from submission through execution, settlement tracking, and portfolio management. It serves as the primary interface between platform users and DSE's trading infrastructure, broker backends, and the clearing and settlement ecosystem.</p>
+
+<h2 id="sec5-1">5.1 OMS Architecture</h2>
+
+<p>The Order Management System (OMS) is implemented as a state machine where every order transitions through predefined states with validated transitions. The architecture separates order capture, risk validation, routing, and execution tracking into distinct pipeline stages.</p>
+
+<figure id="fig-6">
+<div class="mermaid">
+flowchart LR
+    A[Order Entry] --> B[Pre-Trade Risk]
+    B --> C[Validation Engine]
+    C --> D[Broker Router]
+    D --> E[Execution Adapter]
+    E --> F[DSE/Broker]
+    F --> G[Execution Reports]
+    G --> H[Position Updater]
+    H --> I[Portfolio DB]
+</div>
+<figcaption data-label="Figure 6">OMS Pipeline Architecture</figcaption>
+</figure>
+
+<h3>Order State Machine</h3>
+
+<p>Every order traverses a rigorously defined state machine:</p>
+
+<table>
+    <caption data-label="Table 12">Order States and Transitions</caption>
+    <thead>
+        <tr><th>State</th><th>Description</th><th>Valid Transitions</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>CREATED</td><td>Order received, pending validation</td><td>VALIDATED, REJECTED</td></tr>
+        <tr><td>VALIDATED</td><td>Risk checks passed</td><td>ROUTED, REJECTED</td></tr>
+        <tr><td>ROUTED</td><td>Sent to broker/DSE</td><td>ACKNOWLEDGED, FAILED</td></tr>
+        <tr><td>ACKNOWLEDGED</td><td>Broker confirmed receipt</td><td>PARTIAL, FILLED, CANCELLED, REJECTED</td></tr>
+        <tr><td>PARTIAL</td><td>Partially executed</td><td>PARTIAL, FILLED, CANCELLED</td></tr>
+        <tr><td>FILLED</td><td>Fully executed</td><td>SETTLING</td></tr>
+        <tr><td>CANCELLED</td><td>User or system cancelled</td><td>TERMINAL</td></tr>
+        <tr><td>REJECTED</td><td>Failed validation or routing</td><td>TERMINAL</td></tr>
+        <tr><td>SETTLING</td><td>Awaiting T+2 settlement</td><td>SETTLED</td></tr>
+        <tr><td>SETTLED</td><td>Shares/cash exchanged</td><td>TERMINAL</td></tr>
+    </tbody>
+</table>
+
+<p>State transitions emit immutable domain events to the event stream, enabling audit reconstruction, real-time portfolio updates, and compliance monitoring without tight coupling to the OMS core.</p>
+
+<h3>Pre-Trade Risk Engine</h3>
+
+<p>The Pre-Trade Risk Engine validates every order against configurable risk limits before routing:</p>
+
+<ul>
+    <li><strong>Position Limits.</strong> Maximum allowable position per instrument and total portfolio.</li>
+    <li><strong>Order Size Limits.</strong> Maximum single order value and quantity based on user tier.</li>
+    <li><strong>Price Collar.</strong> Order price must be within circuit breaker limits (typically +/- 2% for DSE).</li>
+    <li><strong>Buying Power.</strong> Sufficient available balance for buy orders; sufficient holdings for sell orders.</li>
+    <li><strong>Frequency Limits.</strong> Maximum orders per minute to prevent system abuse and accidental submission storms.</li>
+    <li><strong>Duplicate Detection.</strong> Rejection of identical orders within a 5-second window.</li>
+</ul>
+
+<h2 id="sec5-2">5.2 Order Lifecycle</h2>
+
+<h3>Order Submission Flow</h3>
+
+<p>When a user submits an order, the following sequence executes:</p>
+
+<ol>
+    <li><strong>Authentication.</strong> JWT token validation and MFA check for high-value orders (exceeding BDT 5 lakh).</li>
+    <li><strong>Validation.</strong> Schema validation, instrument tradability check (not suspended), and market hours verification.</li>
+    <li><strong>Risk Assessment.</strong> Pre-trade risk engine evaluates all configured limits.</li>
+    <li><strong>Broker Selection.</strong> For users with multiple broker accounts, the system routes to the configured default or user-selected broker.</li>
+    <li><strong>Order Routing.</strong> Order is formatted per broker API specification and transmitted via encrypted channel.</li>
+    <li><strong>Acknowledgment.</strong> Broker acknowledgement updates order state; rejection triggers immediate user notification.</li>
+    <li><strong>Execution Tracking.</strong> Fill reports update order state, position records, and P&amp;L calculations.</li>
+    <li><strong>Settlement Monitoring.</strong> T+2 settlement tracking with automatic reconciliation against broker statements.</li>
+</ol>
+
+<h3>Supported Order Types</h3>
+
+<table>
+    <caption data-label="Table 13">Supported Order Types by Phase</caption>
+    <thead>
+        <tr><th>Order Type</th><th>Description</th><th>Phase</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Market Order</td><td>Execute at best available price</td><td>1</td></tr>
+        <tr><td>Limit Order</td><td>Execute at specified price or better</td><td>1</td></tr>
+        <tr><td>Stop Loss (SL)</td><td>Market order triggered at stop price</td><td>1</td></tr>
+        <tr><td>Stop Loss Limit (SL-L)</td><td>Limit order triggered at stop price</td><td>2</td></tr>
+        <tr><td>IOC (Immediate or Cancel)</td><td>Fill immediately or cancel unfilled portion</td><td>2</td></tr>
+        <tr><td>Bracket Order</td><td>Entry with automatic stop loss and target</td><td>3</td></tr>
+        <tr><td>AMO (After Market Order)</td><td>Order placed after hours for next session</td><td>2</td></tr>
+    </tbody>
+</table>
+
+<h2 id="sec5-3">5.3 Portfolio Management</h2>
+
+<p>The Portfolio Management subsystem maintains real-time position records, P&amp;L calculations, and performance analytics for each user account.</p>
+
+<h3>Portfolio Data Model</h3>
+
+<p>Portfolios are organized hierarchically: User > Broker Account > Holdings > Lots. Each lot tracks acquisition price, quantity, date, and associated fees for accurate P&amp;L and tax reporting.</p>
+
+<table>
+    <caption data-label="Table 14">Portfolio Entities</caption>
+    <thead>
+        <tr><th>Entity</th><th>Attributes</th><th>Update Trigger</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>User Portfolio</td><td>Total value, cash balance, margin, day P&amp;L</td><td>Trade, price update</td></tr>
+        <tr><td>Holdings</td><td>Symbol, quantity, avg cost, current value, unrealized P&amp;L</td><td>Trade, corporate action</td></tr>
+        <tr><td>Trade History</td><td>Order ID, symbol, side, quantity, price, fees, timestamp</td><td>Fill report</td></tr>
+        <tr><td>Corporate Actions</td><td>Dividends, bonuses, rights, splits applied to holdings</td><td>Corporate action event</td></tr>
+    </tbody>
+</table>
+
+<h3>P&amp;L Calculation</h3>
+
+<p>Realized and unrealized P&amp;L are computed using the average cost method (per BSEC requirements). Realized P&amp;L is calculated on a per-trade basis; unrealized P&amp;L uses mark-to-market against last traded price. All calculations account for brokerage commissions, exchange fees, and taxes (where applicable).</p>
+
+<h2 id="sec5-4">5.4 Broker Integration</h2>
+
+<p>Broker integration follows an adapter pattern, abstracting individual broker APIs behind a unified interface. This enables users to connect multiple broker accounts and switch between them seamlessly.</p>
+
+<h3>Broker Adapter Architecture</h3>
+
+<figure id="fig-7">
+<div class="mermaid">
+flowchart LR
+    A[OMS Core] --> B[Broker Interface]
+    B --> C[Adapter: ABC]
+    B --> D[Adapter: IDLC]
+    B --> E[Adapter: UCB]
+    B --> F[Adapter: ...]
+    C --> G[Broker APIs]
+    D --> G
+    E --> G
+    F --> G
+</div>
+<figcaption data-label="Figure 7">Broker Adapter Pattern</figcaption>
+</figure>
+
+<p>Each broker adapter implements a standard interface: <code>placeOrder</code>, <code>modifyOrder</code>, <code>cancelOrder</code>, <code>getOrderStatus</code>, <code>getPositions</code>, <code>getHoldings</code>, and <code>getTradeHistory</code>. Adapters handle broker-specific authentication, request formatting, and response parsing.</p>
+
+<h3>Integration Requirements</h3>
+
+<p>Broker integrations require:</p>
+
+<ul>
+    <li><strong>API access.</strong> REST APIs for order management and WebSocket/SSE for real-time order updates.</li>
+    <li><strong>Authentication.</strong> API key pairs with IP whitelisting or OAuth2, depending on broker capabilities.</li>
+    <li><strong>Encryption.</strong> TLS 1.3 for all communications; sensitive data encrypted at rest.</li>
+    <li><strong>Reconciliation.</strong> Nightly batch reconciliation of platform positions against broker statements.</li>
+    <li><strong>Fallback.</strong> Manual order entry interface for brokers without API access (Phase 1 interim solution).</li>
+</ul>
+
+<h3>Settlement and Clearing</h3>
+
+<p>The platform tracks T+2 settlement cycles per DSE regulations. On settlement date, the system reconciles expected versus actual holdings by querying broker APIs or processing settlement files. Discrepancies trigger alerts for manual investigation.</p>
+
+</div>
+
+<!-- ==================== SECTION 6: USER MANAGEMENT ==================== -->
+<div class="section" id="sec6">
+<h1>6. User Management and Workspaces</h1>
+
+<p>The User Management subsystem governs identity, authentication, authorization, workspace configuration, and multi-tenancy for institutional clients. It provides the security foundation upon which all other platform features are accessed.</p>
+
+<h2 id="sec6-1">6.1 Identity and Access</h2>
+
+<h3>Authentication Architecture</h3>
+
+<p>The platform implements a multi-factor authentication system with tiered requirements based on user role and transaction value.</p>
+
+<table>
+    <caption data-label="Table 15">Authentication Requirements by Tier</caption>
+    <thead>
+        <tr><th>Tier</th><th>Authentication</th><th>MFA Trigger</th><th>Session Duration</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Retail (View Only)</td><td>Password + Email OTP</td><td>Initial login</td><td>30 days</td></tr>
+        <tr><td>Retail (Trading)</td><td>Password + TOTP/SMS</td><td>Login + trades &gt; BDT 1L</td><td>24 hours</td></tr>
+        <tr><td>Professional</td><td>Password + TOTP Hardware</td><td>Login + all trades</td><td>12 hours</td></tr>
+        <tr><td>Institutional</td><td>Password + Hardware Key + IP Whitelist</td><td>All operations</td><td>8 hours</td></tr>
+        <tr><td>API Access</td><td>API Key + HMAC Signature</td><td>Per-request</td><td>N/A</td></tr>
+    </tbody>
+</table>
+
+<p>Password policies enforce minimum 12 characters with complexity requirements. Credential hashing uses Argon2id with parameters tuned for 500ms computation time. JWT access tokens expire after 15 minutes with refresh token rotation for extended sessions.</p>
+
+<h3>Identity Provider</h3>
+
+<p>The Authentication Service acts as an OIDC-compliant identity provider, enabling SSO integration for institutional clients with existing identity infrastructure (Active Directory, Okta). For retail users, the platform manages identity directly with optional social login (Google) for convenience.</p>
+
+<h2 id="sec6-2">6.2 Multi-User Workspaces</h2>
+
+<p>Institutional clients (brokerages, asset management companies) require multi-user workspaces with shared resources, role-based permissions, and collaborative features.</p>
+
+<h3>Workspace Architecture</h3>
+
+<figure id="fig-8">
+<div class="mermaid">
+flowchart LR
+    A[Tenant] --> B[Workspace]
+    B --> C[Admin]
+    B --> D[Trader]
+    B --> E[Analyst]
+    B --> F[Viewer]
+    B --> G[Shared Dashboards]
+    B --> H[Shared Watchlists]
+    B --> I[Alert Policies]
+</div>
+<figcaption data-label="Figure 8">Workspace and Role Hierarchy</figcaption>
+</figure>
+
+<p>Each institutional tenant receives an isolated workspace with:</p>
+
+<ul>
+    <li><strong>User management.</strong> Invite, deactivate, and manage team members with configurable roles.</li>
+    <li><strong>Shared resources.</strong> Watchlists, screeners, dashboards, and alert policies can be shared across team members with configurable permissions (view, edit, admin).</li>
+    <li><strong>Audit logging.</strong> All user actions within the workspace are logged with immutable timestamps for compliance review.</li>
+    <li><strong>Data isolation.</strong> Workspace data is logically isolated at the database layer using row-level security policies.</li>
+</ul>
+
+<h2 id="sec6-3">6.3 Role-Based Permissions</h2>
+
+<p>Permissions follow a Role-Based Access Control (RBAC) model with resource-level granularity. The system defines standard roles while allowing institutional administrators to create custom roles.</p>
+
+<table>
+    <caption data-label="Table 16">Standard Role Permissions Matrix</caption>
+    <thead>
+        <tr><th>Permission</th><th>Admin</th><th>Trader</th><th>Analyst</th><th>Viewer</th><th>Compliance</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>View market data</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td></tr>
+        <tr><td>Place orders</td><td>Y</td><td>Y</td><td>N</td><td>N</td><td>N</td></tr>
+        <tr><td>Cancel own orders</td><td>Y</td><td>Y</td><td>N</td><td>N</td><td>N</td></tr>
+        <tr><td>Cancel any orders</td><td>Y</td><td>N</td><td>N</td><td>N</td><td>Y</td></tr>
+        <tr><td>View all portfolios</td><td>Y</td><td>N</td><td>Y</td><td>N</td><td>Y</td></tr>
+        <tr><td>Manage users</td><td>Y</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
+        <tr><td>Configure alerts</td><td>Y</td><td>Y</td><td>Y</td><td>N</td><td>N</td></tr>
+        <tr><td>Export data</td><td>Y</td><td>N</td><td>Y</td><td>N</td><td>Y</td></tr>
+        <tr><td>View audit logs</td><td>Y</td><td>N</td><td>N</td><td>N</td><td>Y</td></tr>
+        <tr><td>AI assistant access</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td></tr>
+    </tbody>
+</table>
+
+<p>Permission enforcement occurs at both the API gateway layer (route-level) and service layer (resource-level), providing defense in depth. The permission evaluation engine uses a cached in-memory representation of role definitions, refreshed on configuration changes.</p>
+
+</div>
+
+<!-- ==================== SECTION 7: AI INTEGRATION ==================== -->
+<div class="section" id="sec7">
+<h1>7. AI Integration Architecture</h1>
+
+<p>Artificial intelligence is integrated as a first-class platform capability rather than an add-on feature. The AI subsystem provides conversational interfaces, automated analysis, content generation, and workflow assistance across all user segments. This section covers the AI strategy, technical architecture, safety measures, and compliance considerations.</p>
+
+<h2 id="sec7-1">7.1 AI Strategy Overview</h2>
+
+<p>The AI strategy adopts a <strong>hybrid model architecture</strong>: frontier LLMs (GPT-4, Claude) power complex reasoning tasks, while smaller specialized models handle high-frequency, latency-sensitive operations. This approach balances capability with cost and latency constraints.</p>
+
+<table>
+    <caption data-label="Table 17">AI Model Selection by Use Case</caption>
+    <thead>
+        <tr><th>Use Case</th><th>Primary Model</th><th>Fallback</th><th>Latency Target</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Conversational assistant</td><td>GPT-4o / Claude 3.5 Sonnet</td><td>GPT-4o-mini</td><td>&lt; 3s</td></tr>
+        <tr><td>Bengali translation</td><td>Claude 3.5 Sonnet</td><td>GPT-4o</td><td>&lt; 2s</td></tr>
+        <tr><td>Research summarization</td><td>Claude 3.5 Sonnet</td><td>GPT-4o</td><td>&lt; 5s</td></tr>
+        <tr><td>Sentiment analysis</td><td>GPT-4o-mini</td><td>Local classifier</td><td>&lt; 500ms</td></tr>
+        <tr><td>Alert generation</td><td>GPT-4o-mini</td><td>Rule-based</td><td>&lt; 1s</td></tr>
+        <tr><td>OCR / Data extraction</td><td>GPT-4o (vision)</td><td>Tesseract + GPT-4o</td><td>&lt; 10s</td></tr>
+        <tr><td>Code generation (screeners)</td><td>GPT-4o / Claude 3.5 Sonnet</td><td>GPT-4o-mini</td><td>&lt; 5s</td></tr>
+    </tbody>
+</table>
+
+<h3>AI Feature Matrix by User Segment</h3>
+
+<table>
+    <caption data-label="Table 18">AI Features by User Segment</caption>
+    <thead>
+        <tr><th>Feature</th><th>Retail</th><th>Professional</th><th>Institutional</th><th>Phase</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Bengali financial assistant</td><td>Y</td><td>Y</td><td>Y</td><td>2</td></tr>
+        <tr><td>Simplified explanations</td><td>Y</td><td>N</td><td>N</td><td>2</td></tr>
+        <tr><td>Portfolio summaries</td><td>Y</td><td>Y</td><td>Y</td><td>2</td></tr>
+        <tr><td>Risk warnings</td><td>Y</td><td>Y</td><td>Y</td><td>2</td></tr>
+        <tr><td>Volume anomaly detection</td><td>N</td><td>Y</td><td>Y</td><td>2</td></tr>
+        <tr><td>Sentiment monitoring</td><td>N</td><td>Y</td><td>Y</td><td>3</td></tr>
+        <tr><td>NL screeners</td><td>N</td><td>Y</td><td>Y</td><td>3</td></tr>
+        <tr><td>Research copilot</td><td>N</td><td>N</td><td>Y</td><td>3</td></tr>
+        <tr><td>Compliance anomaly detection</td><td>N</td><td>N</td><td>Y</td><td>3</td></tr>
+        <tr><td>AI-generated reports</td><td>N</td><td>N</td><td>Y</td><td>3</td></tr>
+        <tr><td>Portfolio optimization</td><td>N</td><td>N</td><td>Y</td><td>4</td></tr>
+    </tbody>
+</table>
+
+<h2 id="sec7-2">7.2 RAG Pipeline</h2>
+
+<p>The Retrieval-Augmented Generation (RAG) pipeline grounds LLM responses in factual market data, company information, and regulatory documents, significantly reducing hallucination risk for financial queries.</p>
+
+<figure id="fig-9">
+<div class="mermaid">
+flowchart LR
+    A[User Query] --> B[Query Router]
+    B --> C[Embedding]
+    C --> D[Vector Search]
+    D --> E[Context Assembly]
+    E --> F[LLM Prompt]
+    F --> G[Response]
+    H[Documents] --> I[Chunker]
+    I --> C
+</div>
+<figcaption data-label="Figure 9">RAG Pipeline Architecture</figcaption>
+</figure>
+
+<h3>Knowledge Base Structure</h3>
+
+<p>The vector database (pgvector) stores embedded chunks from multiple knowledge domains:</p>
+
+<table>
+    <caption data-label="Table 19">RAG Knowledge Sources</caption>
+    <thead>
+        <tr><th>Domain</th><th>Content</th><th>Update Frequency</th><th>Embedding Model</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Company profiles</td><td>Business descriptions, sector info, key metrics</td><td>Quarterly</td><td>text-embedding-3-large</td></tr>
+        <tr><td>Financial statements</td><td>Quarterly reports, annual reports (chunked)</td><td>Quarterly</td><td>text-embedding-3-large</td></tr>
+        <tr><td>Market regulations</td><td>BSEC circulars, DSE regulations</td><td>Event-driven</td><td>text-embedding-3-large</td></tr>
+        <tr><td>News articles</td><td>DSE-related news (last 90 days)</td><td>Daily</td><td>text-embedding-3-small</td></tr>
+        <tr><td>Educational content</td><td>Investing guides, glossary, tutorials</td><td>Monthly</td><td>text-embedding-3-small</td></tr>
+        <tr><td>Research reports</td><td>Broker research, economic reports</td><td>Weekly</td><td>text-embedding-3-large</td></tr>
+    </tbody>
+</table>
+
+<h3>Query Routing</h3>
+
+<p>Incoming queries are classified by intent and routed to appropriate knowledge domains:</p>
+
+<ul>
+    <li><strong>Market data queries.</strong> "What is the current price of BRAC?" &mdash; routed to live market data API, not RAG.</li>
+    <li><strong>Factual queries.</strong> "What was GP's EPS last quarter?" &mdash; routed to financial statements knowledge base.</li>
+    <li><strong>Explanatory queries.</strong> "What does P/E ratio mean?" &mdash; routed to educational content.</li>
+    <li><strong>Comparative queries.</strong> "Compare BEXIMCO and SQUARE" &mdash; routed to company profiles with live data enrichment.</li>
+    <li><strong>Regulatory queries.</strong> "What are the margin requirements?" &mdash; routed to regulations knowledge base.</li>
+</ul>
+
+<h2 id="sec7-3">7.3 Conversational Interface</h2>
+
+<p>The conversational terminal interface provides a natural language entry point to all platform capabilities. Users can execute commands, retrieve data, and receive analysis through chat rather than navigating multiple screens.</p>
+
+<h3>Command Categories</h3>
+
+<table>
+    <caption data-label="Table 20">Conversational Command Categories</caption>
+    <thead>
+        <tr><th>Category</th><th>Example Queries</th><th>Backend Action</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Data Retrieval</td><td>"Show me BRAC's 5 year chart"</td><td>Fetch OHLC + render chart</td></tr>
+        <tr><td>Analysis</td><td>"Is DSEX overbought?"</td><td>Compute RSI + interpret</td></tr>
+        <tr><td>Screening</td><td>"Find stocks with P/E under 10"</td><td>Execute screener query</td></tr>
+        <tr><td>Execution</td><td>"Buy 100 BRAC at market"</td><td>Validate + place order</td></tr>
+        <tr><td>Portfolio</td><td>"How is my portfolio doing?"</td><td>Summarize P&amp;L + insights</td></tr>
+        <tr><td>Education</td><td>"Explain stop loss orders"</td><td>RAG retrieval + explanation</td></tr>
+    </tbody>
+</table>
+
+<p>The conversational interface maintains conversation history (last 20 turns) for context-aware responses. Function calling enables the LLM to invoke platform APIs directly, grounding responses in real data.</p>
+
+<h2 id="sec7-4">7.4 AI Safety and Compliance</h2>
+
+<p>AI safety is paramount in financial applications. The following measures prevent harmful outputs and ensure regulatory compliance:</p>
+
+<h3>Safety Measures</h3>
+
+<ul>
+    <li><strong>Financial advice disclaimer.</strong> All AI responses include a disclaimer that the platform does not provide investment advice; users should consult licensed advisors.</li>
+    <li><strong>Confidence scoring.</strong> All AI-generated claims include confidence levels; low-confidence statements trigger conservative language or refusal to answer.</li>
+    <li><strong>Source attribution.</strong> RAG-based responses cite their knowledge sources, enabling user verification.</li>
+    <li><strong>Real-time data tagging.</strong> AI responses incorporating live market data are tagged with timestamps to prevent stale decision-making.</li>
+    <li><strong>Human review queue.</strong> AI-generated research reports (Phase 3+) require human approval before distribution to clients.</li>
+    <li><strong>Output filtering.</strong> Layered filtering prevents generation of content that could facilitate market manipulation or insider trading.</li>
+</ul>
+
+<h3>Compliance Implications</h3>
+
+<p>BSEC regulations regarding investment advice apply to AI-generated content. The platform positions AI features as "informational assistance" rather than "investment advice." All AI interactions are logged for audit purposes. The compliance team can review AI conversations, flag problematic responses, and update safety rules accordingly.</p>
+
+</div>
+
+
+<!-- ==================== SECTION 8: SECURITY ==================== -->
+<div class="section" id="sec8">
+<h1>8. Security and Compliance Framework</h1>
+
+<p>The Security and Compliance Framework establishes the defensive architecture, regulatory alignment, and audit infrastructure necessary for a financial platform operating under Bangladesh Securities and Exchange Commission oversight. Security is not treated as a separate layer but as a cross-cutting concern embedded throughout all system components.</p>
+
+<h2 id="sec8-1">8.1 Security Architecture</h2>
+
+<h3>Defense-in-Depth Strategy</h3>
+
+<p>The platform implements a defense-in-depth strategy with security controls at every layer of the stack:</p>
+
+<table>
+    <caption data-label="Table 21">Security Controls by Layer</caption>
+    <thead>
+        <tr><th>Layer</th><th>Controls</th><th>Implementation</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Perimeter</td><td>DDoS protection, WAF, rate limiting, geo-blocking</td><td>Cloudflare / AWS Shield</td></tr>
+        <tr><td>Network</td><td>VPC isolation, private subnets, security groups, NACLs</td><td>AWS VPC</td></tr>
+        <tr><td>Application</td><td>Input validation, output encoding, CSRF protection, XSS prevention</td><td>Framework + Middleware</td></tr>
+        <tr><td>Authentication</td><td>MFA, JWT, session management, brute force protection</td><td>Auth Service</td></tr>
+        <tr><td>Authorization</td><td>RBAC, ABAC, resource-level permissions</td><td>Permission Engine</td></tr>
+        <tr><td>Data</td><td>Encryption at rest (AES-256), encryption in transit (TLS 1.3)</td><td>AWS KMS / Let's Encrypt</td></tr>
+        <tr><td>Audit</td><td>Immutable logs, tamper detection, access logging</td><td>Audit Service + S3</td></tr>
+    </tbody>
+</table>
+
+<h3>API Security</h3>
+
+<p>All API endpoints enforce the following security measures:</p>
+
+<ul>
+    <li><strong>Authentication.</strong> Bearer token validation for all endpoints except public market summary data.</li>
+    <li><strong>Rate limiting.</strong> Tiered limits: Retail (100 req/min), Professional (500 req/min), Institutional (2000 req/min).</li>
+    <li><strong>Request signing.</strong> API keys use HMAC-SHA256 request signing for institutional endpoints.</li>
+    <li><strong>Input validation.</strong> Strict schema validation with automatic rejection of malformed requests.</li>
+    <li><strong>CORS policy.</strong> Restricted to platform domains; preflight enforced.</li>
+</ul>
+
+<h3>Secret Management</h3>
+
+<p>All secrets (API keys, database credentials, broker passwords, LLM API keys) are stored in AWS Secrets Manager with automatic rotation. Applications retrieve secrets at startup; no secrets are embedded in code or configuration files. Kubernetes secrets are encrypted at rest using AWS KMS.</p>
+
+<h2 id="sec8-2">8.2 BSEC Compliance</h2>
+
+<p>The platform is designed for compliance with Bangladesh Securities and Exchange Commission regulations from initial deployment, avoiding costly retrofitting.</p>
+
+<h3>Regulatory Requirements Mapping</h3>
+
+<table>
+    <caption data-label="Table 22">BSEC Compliance Requirements</caption>
+    <thead>
+        <tr><th>Requirement</th><th>Description</th><th>Implementation</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Know Your Customer (KYC)</td><td>User identity verification</td><td>Document upload + NID verification + face matching</td></tr>
+        <tr><td>Order audit trail</td><td>Complete order lifecycle logging</td><td>Immutable event log with hash chain</td></tr>
+        <tr><td>Data retention</td><td>7 years trade data retention</td><td>S3 Glacier for long-term storage</td></tr>
+        <tr><td>Cybersecurity guidelines</td><td>BSEC cybersecurity circular compliance</td><td>Annual penetration testing + vulnerability scanning</td></tr>
+        <tr><td>Disaster recovery</td><td>Business continuity requirements</td><td>RPO &lt; 1 hour, RTO &lt; 4 hours</td></tr>
+        <tr><td>Reporting</td><td>Periodic regulatory reporting</td><td>Automated report generation + manual review</td></tr>
+    </tbody>
+</table>
+
+<h3>KYC Integration</h3>
+
+<p>User onboarding includes a multi-step KYC workflow:</p>
+
+<ol>
+    <li><strong>Basic information.</strong> Name, NID number, mobile number, email verification.</li>
+    <li><strong>Document upload.</strong> NID front/back, photograph, proof of address.</li>
+    <li><strong>Identity verification.</strong> Automated NID validation against Election Commission database (where API available) or manual review.</li>
+    <li><strong>Face matching.</strong> Selfie capture matched against NID photograph using facial recognition.</li>
+    <li><strong>Risk assessment.</strong> PEP and sanctions list screening against international watchlists.</li>
+    <li><strong>Approval.</strong> Automated approval for standard cases; manual review for flagged applications.</li>
+</ol>
+
+<h2 id="sec8-3">8.3 Audit and Surveillance</h2>
+
+<h3>Immutable Audit Trail</h3>
+
+<p>Every significant action across the platform generates an immutable audit record:</p>
+
+<table>
+    <caption data-label="Table 23">Audited Events</caption>
+    <thead>
+        <tr><th>Event Category</th><th>Events</th><th>Retention</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Authentication</td><td>Login, logout, MFA attempts, password changes</td><td>7 years</td></tr>
+        <tr><td>Order lifecycle</td><td>Submit, modify, cancel, fill, reject</td><td>7 years</td></tr>
+        <tr><td>Portfolio</td><td>Position changes, corporate action processing</td><td>7 years</td></tr>
+        <tr><td>Data access</td><td>API calls, data exports, report generation</td><td>3 years</td></tr>
+        <tr><td>Configuration</td><td>Alert changes, workspace settings, permission changes</td><td>3 years</td></tr>
+        <tr><td>AI interactions</td><td>All AI conversations and generated content</td><td>2 years</td></tr>
+    </tbody>
+</table>
+
+<p>Audit logs are stored in append-only S3 buckets with object lock enabled, preventing deletion or modification. Log integrity is verified through Merkle tree hash chains. Compliance officers can query audit data through a dedicated interface with filtering by user, date, event type, and instrument.</p>
+
+<h3>Surveillance Capabilities</h3>
+
+<p>Phase 3 introduces automated surveillance for market abuse detection:</p>
+
+<ul>
+    <li><strong>Wash trading detection.</strong> Identification of matched buy/sell orders from related accounts.</li>
+    <li><strong>Layering detection.</strong> Detection of non-bona fide orders placed to manipulate displayed liquidity.</li>
+    <li><strong>Insider trading indicators.</strong> Unusual trading patterns ahead of material announcements.</li>
+    <li><strong>Account clustering.</strong> Detection of potentially related accounts through behavioral and network analysis.</li>
+    <li><strong>Alert generation.</strong> Automated alerts for surveillance officers with supporting evidence packages.</li>
+</ul>
+
+</div>
+
+<!-- ==================== SECTION 9: INFRASTRUCTURE ==================== -->
+<div class="section" id="sec9">
+<h1>9. Infrastructure and DevOps</h1>
+
+<p>The infrastructure design balances operational cost, scalability, and reliability for deployment in AWS with a future path to hybrid or local Bangladesh data center deployment. All infrastructure is defined as code, enabling reproducible environments and disaster recovery.</p>
+
+<h2 id="sec9-1">9.1 Cloud Infrastructure</h2>
+
+<h3>Network Architecture</h3>
+
+<p>The platform deploys across three AWS availability zones in the Asia Pacific (Mumbai) region, with a planned expansion to a local Bangladesh data center for ultra-low latency market data (Phase 3).</p>
+
+<figure id="fig-10">
+<div class="mermaid">
+flowchart LR
+    A[Cloudflare] --> B[ALB]
+    B --> C[EKS Cluster]
+    C --> D[Web Pods]
+    C --> E[API Pods]
+    C --> F[Worker Pods]
+    D --> G[(RDS)]
+    E --> G
+    E --> H[(ElastiCache)]
+    F --> I[(S3)]
+</div>
+<figcaption data-label="Figure 10">Simplified Infrastructure Topology</figcaption>
+</figure>
+
+<h3>Compute Resources</h3>
+
+<table>
+    <caption data-label="Table 24">Compute Resource Sizing by Phase</caption>
+    <thead>
+        <tr><th>Service</th><th>Phase 1</th><th>Phase 2</th><th>Phase 4</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Web App (Next.js)</td><td>2 pods, 0.5 CPU, 1GB</td><td>4 pods, 0.5 CPU, 1GB</td><td>8 pods, 1 CPU, 2GB</td></tr>
+        <tr><td>API Gateway (Kong)</td><td>2 pods, 0.5 CPU, 512MB</td><td>3 pods, 1 CPU, 1GB</td><td>4 pods, 1 CPU, 1GB</td></tr>
+        <tr><td>Market Data Service</td><td>3 pods, 1 CPU, 2GB</td><td>6 pods, 1 CPU, 2GB</td><td>10 pods, 2 CPU, 4GB</td></tr>
+        <tr><td>WebSocket Hub</td><td>2 pods, 2 CPU, 4GB</td><td>4 pods, 2 CPU, 4GB</td><td>8 pods, 4 CPU, 8GB</td></tr>
+        <tr><td>Trading Service</td><td>2 pods, 1 CPU, 2GB</td><td>4 pods, 1 CPU, 2GB</td><td>6 pods, 2 CPU, 4GB</td></tr>
+        <tr><td>Analytics Service</td><td>2 pods, 1 CPU, 2GB</td><td>4 pods, 2 CPU, 4GB</td><td>8 pods, 2 CPU, 4GB</td></tr>
+        <tr><td>AI Service</td><td>Not deployed</td><td>2 pods, 1 CPU, 2GB</td><td>4 pods, 2 CPU, 4GB</td></tr>
+        <tr><td>Worker Jobs</td><td>2 pods, 0.5 CPU, 1GB</td><td>4 pods, 1 CPU, 2GB</td><td>8 pods, 1 CPU, 2GB</td></tr>
+    </tbody>
+</table>
+
+<h3>Database Infrastructure</h3>
+
+<p><strong>PostgreSQL (RDS).</strong> Multi-AZ deployment with automated backups, point-in-time recovery, and read replicas for query offloading. Instance class db.r6g.xlarge for Phase 1, scaling to db.r6g.2xlarge by Phase 4.</p>
+
+<p><strong>TimescaleDB (EC2 self-managed).</strong> Deployed on EC2 with EBS io2 Block Express volumes for high IOPS. Single primary with streaming replicas. Automated snapshots to S3 every 6 hours.</p>
+
+<p><strong>Redis (ElastiCache).</strong> Cluster mode enabled with 3 shards and 2 replicas per shard. Instance class cache.r6g.large for Phase 1, scaling to cache.r6g.xlarge by Phase 4.</p>
+
+<h2 id="sec9-2">9.2 CI/CD Pipeline</h2>
+
+<p>The CI/CD pipeline uses GitHub Actions for build automation and ArgoCD for GitOps-based Kubernetes deployment.</p>
+
+<h3>Pipeline Stages</h3>
+
+<figure id="fig-11">
+<div class="mermaid">
+flowchart LR
+    A[Push] --> B[Lint + Test]
+    B --> C[Build Image]
+    C --> D[Security Scan]
+    D --> E[Push Registry]
+    E --> F[Deploy Staging]
+    F --> G[Integration Tests]
+    G --> H[Deploy Production]
+</div>
+<figcaption data-label="Figure 11">CI/CD Pipeline Flow</figcaption>
+</figure>
+
+<p><strong>Stage descriptions:</strong></p>
+
+<ul>
+    <li><strong>Lint + Test.</strong> ESLint/Prettier for frontend; unit tests with Jest (frontend) and Vitest (backend); minimum 70% code coverage gate.</li>
+    <li><strong>Build Image.</strong> Docker multi-stage builds producing distroless images. Image size target: &lt; 150MB per service.</li>
+    <li><strong>Security Scan.</strong> Trivy vulnerability scanning on images and dependencies; Snyk for dependency audit; SonarQube for code quality.</li>
+    <li><strong>Integration Tests.</strong> Postman/Newman API test suite; Playwright E2E tests for critical user journeys.</li>
+    <li><strong>Production Deploy.</strong> Blue-green deployment via ArgoCD; automated rollback on health check failure.</li>
+</ul>
+
+<h3>Environment Strategy</h3>
+
+<table>
+    <caption data-label="Table 25">Environment Configuration</caption>
+    <thead>
+        <tr><th>Environment</th><th>Purpose</th><th>Data</th><th>Access</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Local</td><td>Developer workstations</td><td>Seed data</td><td>Developers</td></tr>
+        <tr><td>Development</td><td>Feature integration</td><td>Anonymized production subset</td><td>Engineering team</td></tr>
+        <tr><td>Staging</td><td>Pre-release validation</td><td>Anonymized production mirror</td><td>QA + Product</td></tr>
+        <tr><td>Production</td><td>Live platform</td><td>Real user data</td><td>SRE team only</td></tr>
+    </tbody>
+</table>
+
+<h2 id="sec9-3">9.3 Monitoring and Observability</h2>
+
+<p>The observability stack uses Grafana for visualization, Prometheus for metrics, Loki for log aggregation, and Jaeger for distributed tracing.</p>
+
+<h3>Key Metrics</h3>
+
+<table>
+    <caption data-label="Table 26">Platform Monitoring Metrics</caption>
+    <thead>
+        <tr><th>Category</th><th>Metric</th><th>Alert Threshold</th></tr>
+    </thead>
+    <tbody>
+        <tr><td rowspan="3">Performance</td><td>API response time (p99)</td><td>&gt; 500ms for 5 min</td></tr>
+        <tr><td>WebSocket message latency (p99)</td><td>&gt; 1s for 3 min</td></tr>
+        <tr><td>Market data ingestion delay</td><td>&gt; 5s behind DSE</td></tr>
+        <tr><td rowspan="3">Availability</td><td>Service error rate</td><td>&gt; 1% for 5 min</td></tr>
+        <tr><td>Pod restart count</td><td>&gt; 3 in 10 min</td></tr>
+        <tr><td>Database connection pool</td><td>&gt; 80% utilization</td></tr>
+        <tr><td rowspan="3">Business</td><td>Order placement success rate</td><td>&lt; 99% for 10 min</td></tr>
+        <tr><td>User login success rate</td><td>&lt; 95% for 5 min</td></tr>
+        <tr><td>AI response error rate</td><td>&gt; 5% for 10 min</td></tr>
+    </tbody>
+</table>
+
+<p>Alerting routes through PagerDuty with escalation policies. Critical alerts (trading system downtime, data feed interruption) trigger immediate on-call notification. Warning alerts (elevated latency, resource utilization) trigger Slack notifications during business hours.</p>
+
+</div>
+
+<!-- ==================== SECTION 10: FRONTEND ==================== -->
+<div class="section" id="sec10">
+<h1>10. Frontend and Client Applications</h1>
+
+<p>The client layer delivers platform functionality through three channels: a responsive web application (primary), a dedicated desktop terminal (for professionals and institutions), and a mobile application (for retail investors). All three share a common design system and API layer while optimizing for their respective form factors.</p>
+
+<h2 id="sec10-1">10.1 Web Application</h2>
+
+<p>The web application serves as the primary client, designed as a progressive web app (PWA) with offline capability for recently accessed data.</p>
+
+<h3>Architecture</h3>
+
+<p>Next.js 14 with the App Router provides server-side rendering for initial page loads, client-side hydration for interactive features, and API route handlers for serverless backend functions. State management uses Zustand for client state and React Query (TanStack Query) for server state with automatic caching and background refetching.</p>
+
+<h3>Core Pages and Layouts</h3>
+
+<table>
+    <caption data-label="Table 27">Web Application Page Structure</caption>
+    <thead>
+        <tr><th>Page</th><th>Description</th><th>Primary Users</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Market Overview</td><td>Indices, market breadth, top gainers/losers, turnover</td><td>All</td></tr>
+        <tr><td>Quote Detail</td><td>Real-time quote, chart, order book, company info</td><td>All</td></tr>
+        <tr><td>Chart Workspace</td><td>Full-screen charting with multiple indicators</td><td>Professional</td></tr>
+        <tr><td>Trading Panel</td><td>Order entry, order book, position display</td><td>All</td></tr>
+        <tr><td>Portfolio</td><td>Holdings, P&amp;L, transaction history</td><td>All</td></tr>
+        <tr><td>Screener</td><td>Multi-criteria instrument filtering</td><td>Professional, Institutional</td></tr>
+        <tr><td>News &amp; Research</td><td>News feed, AI summaries, research reports</td><td>All</td></tr>
+        <tr><td>AI Assistant</td><td>Conversational interface</td><td>All</td></tr>
+        <tr><td>Workspace (Institutional)</td><td>Multi-user dashboards, shared resources</td><td>Institutional</td></tr>
+        <tr><td>Admin Panel</td><td>User management, compliance tools</td><td>Admin, Compliance</td></tr>
+    </tbody>
+</table>
+
+<h3>Real-Time Data Integration</h3>
+
+<p>The web application maintains a persistent WebSocket connection per browser tab. A custom React hook (<code>useMarketData</code>) manages subscriptions, automatically unsubscribing from unused channels to minimize server load. Quote updates are rendered using requestAnimationFrame batching to prevent layout thrashing during high-velocity market activity.</p>
+
+<h2 id="sec10-2">10.2 Desktop Terminal</h2>
+
+<p>The desktop terminal targets professional traders and institutional users requiring multi-monitor layouts, keyboard-driven workflows, and native OS integration.</p>
+
+<h3>Technology</h3>
+
+<p>Electron wraps the Next.js web application with native extensions:</p>
+
+<ul>
+    <li><strong>Multi-window support.</strong> Each chart, screener, or watchlist can be detached to separate windows for multi-monitor setups.</li>
+    <li><strong>Global hotkeys.</strong> Configurable keyboard shortcuts for order entry (F1 buy, F2 sell), workspace switching, and alert acknowledgment.</li>
+    <li><strong>Native notifications.</strong> OS-level notification integration for price alerts and order fills.</li>
+    <li><strong>Auto-updater.</strong> Silent background updates via Electron's autoUpdater with user notification on restart requirement.</li>
+    <li><strong>Local caching.</strong> SQLite-backed local cache for chart data, enabling instant chart loading on restart.</li>
+</ul>
+
+<h3>Workspace Layout System</h3>
+
+<p>The terminal implements a grid-based layout system similar to Bloomberg and TradingView. Users can arrange widgets (charts, watchlists, order books, news feeds) in custom layouts, save configurations as named workspaces, and switch between them instantly. Layouts are persisted to the cloud and synchronized across devices.</p>
+
+<h2 id="sec10-3">10.3 Mobile Application</h2>
+
+<p>The mobile application prioritizes the retail investor workflow with a simplified, touch-optimized interface.</p>
+
+<h3>Key Features</h3>
+
+<ul>
+    <li><strong>Simplified onboarding.</strong> Phone number + OTP registration with progressive KYC completion.</li>
+    <li><strong>Watchlists.</strong> Swipeable watchlists with sparkline charts and percentage change.</li>
+    <li><strong>Quote pages.</strong> Full quote with basic chart (1D, 1W, 1M, 1Y), company summary, and news.</li>
+    <li><strong>Trading.</strong> Simplified order entry with preset quantity buttons and confirmation dialogs.</li>
+    <li><strong>Portfolio.</strong> Visual portfolio breakdown with today's P&amp;L and overall performance.</li>
+    <li><strong>AI assistant.</strong> Chat interface optimized for voice input and Bengali language queries.</li>
+    <li><strong>Push notifications.</strong> Price alerts, order fills, market open/close, and personalized AI insights.</li>
+</ul>
+
+<h3>Offline Support</h3>
+
+<p>Given Bangladesh's intermittent connectivity, the mobile application implements aggressive caching: last-viewed quotes and charts are available offline; portfolio data is cached locally and synchronized on reconnection; order status updates are queued and delivered when connectivity resumes.</p>
+
+</div>
+
+
+<!-- ==================== SECTION 11: ROADMAP ==================== -->
+<div class="section" id="sec11">
+<h1>11. Implementation Roadmap</h1>
+
+<p>The implementation follows a phased approach, delivering incremental value while building toward the full platform vision. Each phase has defined scope, timeline, success criteria, and resource requirements. The roadmap assumes a core engineering team of 8-12 developers with specialized hires for security, DevOps, and AI as the platform matures.</p>
+
+<h2 id="sec11-1">11.1 Phase 1: MVP (Months 1-6)</h2>
+
+<div class="phase-header">
+    <h3>Phase 1: Minimum Viable Product</h3>
+    <div class="phase-meta">Timeline: 6 months | Team: 8 engineers | Target: 50,000 registered users</div>
+</div>
+
+<h4>Scope</h4>
+
+<p>Phase 1 delivers the foundational platform with real-time market data, basic trading, portfolio tracking, and simple charting. The focus is on validating core infrastructure, attracting initial retail users, and establishing broker integrations.</p>
+
+<table>
+    <caption data-label="Table 28">Phase 1 Deliverables</caption>
+    <thead>
+        <tr><th>Subsystem</th><th>Features</th><th>Priority</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Market Data</td><td>DSE real-time quotes, indices, top gainers/losers, market summary</td><td>P0</td></tr>
+        <tr><td>Charting</td><td>Basic line/candlestick charts, volume, SMA/EMA</td><td>P0</td></tr>
+        <tr><td>Trading</td><td>Market and limit orders, order status, cancel, portfolio view</td><td>P0</td></tr>
+        <tr><td>Auth</td><td>Registration, login, basic KYC, JWT sessions</td><td>P0</td></tr>
+        <tr><td>Watchlists</td><td>Multiple watchlists, add/remove, price alerts</td><td>P0</td></tr>
+        <tr><td>News</td><td>Aggregated news feed from major Bangladeshi financial sources</td><td>P1</td></tr>
+        <tr><td>Portfolio</td><td>Holdings view, basic P&amp;L, transaction history</td><td>P0</td></tr>
+        <tr><td>Broker Integration</td><td>5 broker adapters (ABC, IDLC, UCB, EBL, Prime)</td><td>P0</td></tr>
+        <tr><td>Mobile App</td><td>iOS and Android apps with core features</td><td>P1</td></tr>
+        <tr><td>Notifications</td><td>Push notifications for price alerts and order status</td><td>P1</td></tr>
+    </tbody>
+</table>
+
+<h4>Architecture Milestones</h4>
+
+<ul>
+    <li>Kubernetes cluster deployed on AWS with CI/CD pipeline operational</li>
+    <li>Market data ingestion pipeline with &lt; 2s latency to end users</li>
+    <li>WebSocket hub serving 10,000 concurrent connections</li>
+    <li>PostgreSQL + TimescaleDB cluster with automated backups</li>
+    <li>Redis cluster for caching and session management</li>
+    <li>API gateway with rate limiting and authentication</li>
+</ul>
+
+<h4>Success Criteria</h4>
+
+<ul>
+    <li>50,000 registered users with 10,000 daily active users</li>
+    <li>Platform uptime of 99.5%</li>
+    <li>5 broker integrations live and processing orders</li>
+    <li>Average API response time under 500ms (p99)</li>
+    <li>User retention (D7/D30) above 30%/15%</li>
+</ul>
+
+<h2 id="sec11-2">11.2 Phase 2: Analytics and AI (Months 7-12)</h2>
+
+<div class="phase-header">
+    <h3>Phase 2: Advanced Analytics and AI Integration</h3>
+    <div class="phase-meta">Timeline: 6 months | Team: 12 engineers | Target: 200,000 registered users</div>
+</div>
+
+<h4>Scope</h4>
+
+<p>Phase 2 introduces the full analytics suite, AI assistant, advanced charting, screening engine, and institutional features. This phase transforms the platform from a data and trading tool into an intelligent market intelligence platform.</p>
+
+<table>
+    <caption data-label="Table 29">Phase 2 Deliverables</caption>
+    <thead>
+        <tr><th>Subsystem</th><th>Features</th><th>Priority</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Charting</td><td>50+ technical indicators, drawing tools, multiple timeframes, chart templates</td><td>P0</td></tr>
+        <tr><td>Analytics</td><td>Screening engine, sector comparison, fundamental data display</td><td>P0</td></tr>
+        <tr><td>AI Assistant</td><td>Conversational interface, Bengali support, portfolio summaries, market Q&amp;A</td><td>P0</td></tr>
+        <tr><td>Alerts</td><td>Advanced alerts (technical, volume, news-based), alert scheduling</td><td>P1</td></tr>
+        <tr><td>Order Types</td><td>Stop loss, IOC, after-market orders</td><td>P1</td></tr>
+        <tr><td>Institutional</td><td>Multi-user workspaces, RBAC, shared dashboards</td><td>P1</td></tr>
+        <tr><td>Desktop App</td><td>Electron-based terminal with multi-window support</td><td>P1</td></tr>
+        <tr><td>Fundamental Data</td><td>Financial statements, ratios, historical comparison, AI extraction</td><td>P1</td></tr>
+        <tr><td>Back-office</td><td>Admin dashboard, user management, content management</td><td>P2</td></tr>
+    </tbody>
+</table>
+
+<h4>Architecture Milestones</h4>
+
+<ul>
+    <li>RAG pipeline operational with pgvector and OpenAI integration</li>
+    <li>WebSocket hub scaled to 50,000 concurrent connections</li>
+    <li>Analytics compute engine with WASM-based indicators</li>
+    <li>Elasticsearch cluster for full-text search</li>
+    <li>Institutional workspace isolation with row-level security</li>
+    <li>Desktop terminal with auto-updater and local caching</li>
+</ul>
+
+<h4>Success Criteria</h4>
+
+<ul>
+    <li>200,000 registered users with 50,000 daily active users</li>
+    <li>Platform uptime of 99.9%</li>
+    <li>20 broker integrations</li>
+    <li>AI assistant handling 10,000 conversations daily</li>
+    <li>API response time under 200ms (p99)</li>
+</ul>
+
+<h2 id="sec11-3">11.3 Phase 3: Institutional Platform (Months 13-18)</h2>
+
+<div class="phase-header">
+    <h3>Phase 3: Institutional-Grade Platform</h3>
+    <div class="phase-meta">Timeline: 6 months | Team: 16 engineers | Target: 500,000 registered users</div>
+</div>
+
+<h4>Scope</h4>
+
+<p>Phase 3 introduces full institutional capabilities: advanced OMS, risk management, compliance automation, API marketplace, and algorithmic trading support. This phase targets brokerages, asset managers, and institutional trading desks.</p>
+
+<table>
+    <caption data-label="Table 30">Phase 3 Deliverables</caption>
+    <thead>
+        <tr><th>Subsystem</th><th>Features</th><th>Priority</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>OMS</td><td>Full order lifecycle, bracket orders, bulk orders, order staging</td><td>P0</td></tr>
+        <tr><td>Risk Management</td><td>Real-time risk monitoring, position limits, exposure analysis</td><td>P0</td></tr>
+        <tr><td>Compliance</td><td>Audit trails, surveillance alerts, regulatory reporting</td><td>P0</td></tr>
+        <tr><td>API Marketplace</td><td>Developer portal, API keys, documentation, rate plans</td><td>P1</td></tr>
+        <tr><td>Algorithmic Trading</td><td>Basic algorithmic order types, TWAP, VWAP</td><td>P1</td></tr>
+        <tr><td>AI Research</td><td>AI-generated research summaries, earnings analysis, sentiment reports</td><td>P1</td></tr>
+        <tr><td>Advanced Reporting</td><td>Custom report builder, scheduled reports, export (PDF, Excel)</td><td>P1</td></tr>
+        <tr><td>Multi-Broker</td><td>Account aggregation across brokers, best execution routing</td><td>P2</td></tr>
+    </tbody>
+</table>
+
+<h4>Architecture Milestones</h4>
+
+<ul>
+    <li>Event sourcing for complete audit reconstruction capability</li>
+    <li>Surveillance engine with ML-based anomaly detection</li>
+    <li>API marketplace with monetization and usage analytics</li>
+    <li>Kafka migration from Redis Streams for higher throughput</li>
+    <li>Disaster recovery with RPO &lt; 1 hour, RTO &lt; 4 hours</li>
+    <li>Penetration testing and security certification</li>
+</ul>
+
+<h4>Success Criteria</h4>
+
+<ul>
+    <li>500,000 registered users with 100,000 daily active users</li>
+    <li>10+ institutional clients (brokerages, AMCs)</li>
+    <li>API marketplace with 50+ developer registrations</li>
+    <li>Platform uptime of 99.95%</li>
+    <li>BSEC compliance audit passed</li>
+</ul>
+
+<h2 id="sec11-4">11.4 Phase 4: Ecosystem (Months 19-24)</h2>
+
+<div class="phase-header">
+    <h3>Phase 4: Full Ecosystem and Bloomberg-Equivalent</h3>
+    <div class="phase-meta">Timeline: 6 months | Team: 20 engineers | Target: 1,000,000 registered users</div>
+</div>
+
+<h4>Scope</h4>
+
+<p>Phase 4 completes the vision of a Bloomberg-equivalent platform for Bangladesh. It introduces quantitative analytics, strategy backtesting, AI portfolio optimization, predictive intelligence, and enterprise-grade features.</p>
+
+<table>
+    <caption data-label="Table 31">Phase 4 Deliverables</caption>
+    <thead>
+        <tr><th>Subsystem</th><th>Features</th><th>Priority</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Quantitative Analytics</td><td>Factor analysis, risk models, portfolio optimization (Markowitz, Black-Litterman)</td><td>P1</td></tr>
+        <tr><td>Backtesting</td><td>Strategy backtesting engine, walk-forward analysis, performance metrics</td><td>P1</td></tr>
+        <tr><td>Predictive AI</td><td>Price forecasting (with uncertainty), trend prediction, anomaly early warning</td><td>P1</td></tr>
+        <tr><td>Market Intelligence</td><td>Supply chain analysis, economic indicators, sector deep-dives</td><td>P2</td></tr>
+        <tr><td>Enterprise Features</td><td>SSO/SAML, custom deployments, white-label options</td><td>P2</td></tr>
+        <tr><td>International Expansion</td><td>CSE (Chittagong Stock Exchange) integration, multi-exchange support</td><td>P2</td></tr>
+    </tbody>
+</table>
+
+<h4>Architecture Milestones</h4>
+
+<ul>
+    <li>Self-hosted LLM infrastructure for sensitive institutional workloads</li>
+    <li>Quant compute cluster for intensive analytics workloads</li>
+    <li>Multi-exchange data normalization and routing</li>
+    <li>Enterprise tenant isolation with dedicated infrastructure options</li>
+    <li>Full SOC 2 Type II compliance</li>
+</ul>
+
+<h4>Success Criteria</h4>
+
+<ul>
+    <li>1,000,000 registered users with 250,000 daily active users</li>
+    <li>100+ institutional clients</li>
+    <li>Self-sustaining API ecosystem</li>
+    <li>Recognized as the premier market intelligence platform for Bangladesh</li>
+</ul>
+
+</div>
+
+<!-- ==================== SECTION 12: RISKS ==================== -->
+<div class="section" id="sec12">
+<h1>12. Risk Analysis and Tradeoffs</h1>
+
+<p>Every architectural decision involves tradeoffs between competing priorities. This section documents the primary risks, their mitigations, and the conscious tradeoffs made in this design.</p>
+
+<h3>Technical Risks</h3>
+
+<table>
+    <caption data-label="Table 32">Technical Risk Register</caption>
+    <thead>
+        <tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>DSE data feed instability or API changes</td>
+            <td>High</td>
+            <td>Critical</td>
+            <td>Abstraction layer with adapter pattern; manual fallback workflows; close coordination with DSE IT</td>
+        </tr>
+        <tr>
+            <td>WebSocket scaling bottlenecks under market stress</td>
+            <td>Medium</td>
+            <td>High</td>
+            <td>Horizontal scaling with Redis Pub/Sub; connection limits per instance; graceful degradation to polling</td>
+        </tr>
+        <tr>
+            <td>Broker API incompatibility or lack of APIs</td>
+            <td>High</td>
+            <td>High</td>
+            <td>Adapter pattern; manual order entry fallback; advocacy for broker API adoption</td>
+        </tr>
+        <tr>
+            <td>AI hallucination in financial contexts</td>
+            <td>Medium</td>
+            <td>High</td>
+            <td>RAG grounding; confidence scoring; financial disclaimers; human review for research content</td>
+        </tr>
+        <tr>
+            <td>Database performance degradation with growth</td>
+            <td>Medium</td>
+            <td>High</td>
+            <td>TimescaleDB partitioning; read replicas; query optimization; caching layers</td>
+        </tr>
+        <tr>
+            <td>Security breach or data leak</td>
+            <td>Low</td>
+            <td>Critical</td>
+            <td>Defense in depth; encryption; penetration testing; incident response plan; insurance</td>
+        </tr>
+        <tr>
+            <td>Internet connectivity issues for users</td>
+            <td>High</td>
+            <td>Medium</td>
+            <td>Progressive web app with offline support; aggressive caching; SMS fallback for alerts</td>
+        </tr>
+    </tbody>
+</table>
+
+<h3>Business Risks</h3>
+
+<table>
+    <caption data-label="Table 33">Business Risk Register</caption>
+    <thead>
+        <tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Low user adoption due to free alternatives</td>
+            <td>Medium</td>
+            <td>High</td>
+            <td>Freemium model; superior DSE-specific features; broker partnerships; mobile-first for retail</td>
+        </tr>
+        <tr>
+            <td>BSEC regulatory changes restricting platform features</td>
+            <td>Medium</td>
+            <td>High</td>
+            <td>Regulatory-first design; compliance team; industry association membership; proactive engagement</td>
+        </tr>
+        <tr>
+            <td>Broker resistance to platform intermediation</td>
+            <td>Medium</td>
+            <td>Medium</td>
+            <td>Position as broker-enabler, not disintermediator; revenue sharing; white-label options</td>
+        </tr>
+        <tr>
+            <td>Competition from established global platforms</td>
+            <td>Low</td>
+            <td>Medium</td>
+            <td>DSE specialization; Bengali language; local compliance; cost advantage; local support</td>
+        </tr>
+    </tbody>
+</table>
+
+<h3>Key Tradeoffs</h3>
+
+<p><strong>Redis Streams vs. Kafka.</strong> Redis Streams is chosen for Phase 1-2 for operational simplicity (single infrastructure component). This trades long-term scalability (Kafka handles 10x throughput) for reduced operational complexity during the critical early stage. Migration to Kafka is planned for Phase 3 when throughput demands justify the operational overhead.</p>
+
+<p><strong>Managed LLM APIs vs. Self-hosted.</strong> OpenAI/Claude APIs power the AI features for Phase 1-3, trading data privacy (prompts sent to external providers) for capability and speed to market. Phase 4 introduces self-hosted models for institutional clients with strict data residency requirements.</p>
+
+<p><strong>AWS vs. Local Bangladesh Data Center.</strong> AWS Mumbai serves as the primary region for Phase 1-2, providing reliability and managed services at the cost of ~30ms additional latency versus local deployment. A local presence (colo or AWS Local Zones) is evaluated for Phase 3 if latency-sensitive institutional demand materializes.</p>
+
+<p><strong>Monolithic vs. Microservices.</strong> The architecture employs "modular monoliths" for Phase 1 (services as modules within a single deployable unit), transitioning to independently deployable microservices in Phase 2. This trades deployment simplicity early for scaling flexibility later.</p>
+
+<p><strong>TypeScript/Node.js vs. Go for Backend.</strong> NestJS (Node.js) serves as the primary framework for business logic services, while Go is used for latency-critical components (WebSocket hub, market data ingestion). This trades language uniformity for performance where it matters most.</p>
+
+</div>
+
+<!-- ==================== SECTION 13: APPENDICES ==================== -->
+<div class="section" id="sec13">
+<h1>13. Appendices</h1>
+
+<h2 id="sec13-1">A. Technology Stack Detail</h2>
+
+<h3>Frontend Dependencies</h3>
+
+<table>
+    <caption data-label="Table 34">Frontend Technology Stack</caption>
+    <thead>
+        <tr><th>Category</th><th>Technology</th><th>Version</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Framework</td><td>Next.js</td><td>14+</td><td>React framework with App Router</td></tr>
+        <tr><td>Language</td><td>TypeScript</td><td>5.3+</td><td>Type safety</td></tr>
+        <tr><td>Styling</td><td>Tailwind CSS</td><td>3.4+</td><td>Utility-first CSS</td></tr>
+        <tr><td>State Management</td><td>Zustand</td><td>4.4+</td><td>Client state</td></tr>
+        <tr><td>Server State</td><td>TanStack Query</td><td>5+</td><td>Data fetching and caching</td></tr>
+        <tr><td>Charts</td><td>Lightweight Charts</td><td>4.1+</td><td>Financial charting (TradingView)</td></tr>
+        <tr><td>Charts (Advanced)</td><td>ChartIQ orcustom canvas</td><td>-</td><td>Advanced technical analysis</td></tr>
+        <tr><td>WebSocket</td><td>Native WebSocket</td><td>-</td><td>Real-time data</td></tr>
+        <tr><td>Testing</td><td>Vitest + Playwright</td><td>1.0+</td><td>Unit and E2E testing</td></tr>
+    </tbody>
+</table>
+
+<h3>Backend Dependencies</h3>
+
+<table>
+    <caption data-label="Table 35">Backend Technology Stack</caption>
+    <thead>
+        <tr><th>Category</th><th>Technology</th><th>Version</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Framework</td><td>NestJS</td><td>10+</td><td>Node.js application framework</td></tr>
+        <tr><td>Language</td><td>TypeScript / Go</td><td>5.3+ / 1.21+</td><td>Service implementation</td></tr>
+        <tr><td>ORM</td><td>Drizzle ORM</td><td>0.30+</td><td>Type-safe SQL queries</td></tr>
+        <tr><td>Validation</td><td>Zod</td><td>3.22+</td><td>Schema validation</td></tr>
+        <tr><td>API Protocol</td><td>gRPC + Protocol Buffers</td><td>3.25+</td><td>Inter-service communication</td></tr>
+        <tr><td>External API</td><td>REST (OpenAPI)</td><td>3.0</td><td>Client-facing APIs</td></tr>
+        <tr><td>Queue</td><td>BullMQ</td><td>5+</td><td>Background job processing</td></tr>
+        <tr><td>Testing</td><td>Vitest</td><td>1.0+</td><td>Unit testing</td></tr>
+        <tr><td>Runtime</td><td>Node.js / Deno</td><td>20 LTS</td><td>JavaScript runtime</td></tr>
+    </tbody>
+</table>
+
+<h2 id="sec13-2">B. API Schema Reference</h2>
+
+<h3>Authentication API</h3>
+
+<table class="api-table">
+    <caption data-label="Table 36">Authentication Endpoints</caption>
+    <thead>
+        <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>/api/v1/auth/register</td><td class="method-post">POST</td><td>User registration with KYC initiation</td></tr>
+        <tr><td>/api/v1/auth/login</td><td class="method-post">POST</td><td>Password-based login, returns JWT</td></tr>
+        <tr><td>/api/v1/auth/refresh</td><td class="method-post">POST</td><td>Refresh access token</td></tr>
+        <tr><td>/api/v1/auth/mfa/verify</td><td class="method-post">POST</td><td>TOTP/SMS MFA verification</td></tr>
+        <tr><td>/api/v1/auth/logout</td><td class="method-post">POST</td><td>Session termination</td></tr>
+        <tr><td>/api/v1/auth/password-reset</td><td class="method-post">POST</td><td>Password reset flow</td></tr>
+    </tbody>
+</table>
+
+<h3>Trading API</h3>
+
+<table class="api-table">
+    <caption data-label="Table 37">Trading Endpoints</caption>
+    <thead>
+        <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>/api/v1/orders</td><td class="method-post">POST</td><td>Place new order</td></tr>
+        <tr><td>/api/v1/orders</td><td class="method-get">GET</td><td>List user's orders (paginated)</td></tr>
+        <tr><td>/api/v1/orders/:id</td><td class="method-get">GET</td><td>Get order details</td></tr>
+        <tr><td>/api/v1/orders/:id</td><td class="method-put">PUT</td><td>Modify pending order</td></tr>
+        <tr><td>/api/v1/orders/:id</td><td class="method-delete">DELETE</td><td>Cancel pending order</td></tr>
+        <tr><td>/api/v1/positions</td><td class="method-get">GET</td><td>Current positions</td></tr>
+        <tr><td>/api/v1/portfolio/summary</td><td class="method-get">GET</td><td>Portfolio overview and P&amp;L</td></tr>
+        <tr><td>/api/v1/trades</td><td class="method-get">GET</td><td>Trade history</td></tr>
+        <tr><td>/api/v1/brokers</td><td class="method-get">GET</td><td>Connected broker accounts</td></tr>
+    </tbody>
+</table>
+
+<h3>AI Assistant API</h3>
+
+<table class="api-table">
+    <caption data-label="Table 38">AI Assistant Endpoints</caption>
+    <thead>
+        <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>/api/v1/ai/chat</td><td class="method-post">POST</td><td>Send message to AI assistant</td></tr>
+        <tr><td>/api/v1/ai/chat/:id</td><td class="method-get">GET</td><td>Get conversation history</td></tr>
+        <tr><td>/api/v1/ai/summarize</td><td class="method-post">POST</td><td>Summarize news or research</td></tr>
+        <tr><td>/api/v1/ai/screen</td><td class="method-post">POST</td><td>Natural language screener</td></tr>
+        <tr><td>/api/v1/ai/portfolio-insights</td><td class="method-get">GET</td><td>AI-generated portfolio analysis</td></tr>
+    </tbody>
+</table>
+
+<h2 id="sec13-3">C. Database Schema Summary</h2>
+
+<h3>Core PostgreSQL Tables</h3>
+
+<table>
+    <caption data-label="Table 39">Primary Database Schema</caption>
+    <thead>
+        <tr><th>Table</th><th>Purpose</th><th>Key Columns</th><th>Approximate Rows</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>users</td><td>User accounts</td><td>id, email, phone, kyc_status, tier, created_at</td><td>1M (Phase 4)</td></tr>
+        <tr><td>user_profiles</td><td>Extended profile data</td><td>user_id, name, nid, address, preferences</td><td>1M</td></tr>
+        <tr><td>broker_accounts</td><td>Linked broker accounts</td><td>user_id, broker_id, account_number, status</td><td>500K</td></tr>
+        <tr><td>instruments</td><td>DSE-listed securities</td><td>symbol, isin, name, sector, shariah, status</td><td>~400</td></tr>
+        <tr><td>orders</td><td>Order records</td><td>id, user_id, symbol, side, type, status, metadata</td><td>50M/year</td></tr>
+        <tr><td>order_events</td><td>Order state transitions</td><td>order_id, from_state, to_state, timestamp</td><td>200M/year</td></tr>
+        <tr><td>positions</td><td>Current holdings</td><td>user_id, symbol, quantity, avg_cost</td><td>5M</td></tr>
+        <tr><td>trades</td><td>Executed trades</td><td>order_id, symbol, quantity, price, fees</td><td>30M/year</td></tr>
+        <tr><td>watchlists</td><td>User watchlists</td><td>user_id, name, symbols[]</td><td>2M</td></tr>
+        <tr><td>alerts</td><td>Configured alerts</td><td>user_id, type, conditions, channels</td><td>5M</td></tr>
+        <tr><td>workspaces</td><td>Institutional workspaces</td><td>tenant_id, name, settings</td><td>1K</td></tr>
+        <tr><td>workspace_members</td><td>Workspace membership</td><td>workspace_id, user_id, role</td><td>10K</td></tr>
+        <tr><td>audit_logs</td><td>Compliance audit trail</td><td>user_id, action, resource, timestamp, hash</td><td>500M/year</td></tr>
+        <tr><td>kyc_submissions</td><td>KYC application data</td><td>user_id, documents, status, reviewer_id</td><td>1M</td></tr>
+    </tbody>
+</table>
+
+<h3>TimescaleDB Hypertables</h3>
+
+<table>
+    <caption data-label="Table 40">Time-Series Schema</caption>
+    <thead>
+        <tr><th>Hypertable</th><th>Data</th><th>Chunk Interval</th><th>Partition Key</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>ticks</td><td>Individual trade records</td><td>1 day</td><td>time, symbol</td></tr>
+        <tr><td>ohlc_1m</td><td>1-minute OHLCV bars</td><td>7 days</td><td>time, symbol</td></tr>
+        <tr><td>ohlc_5m</td><td>5-minute OHLCV bars</td><td>7 days</td><td>time, symbol</td></tr>
+        <tr><td>ohlc_1d</td><td>Daily OHLCV bars</td><td>1 month</td><td>time, symbol</td></tr>
+        <tr><td>orderbook_snapshots</td><td>Order book state captures</td><td>1 day</td><td>time, symbol</td></tr>
+        <tr><td>index_values</td><td>Index level history</td><td>7 days</td><td>time, index_symbol</td></tr>
+    </tbody>
+</table>
+
+<h3>Redis Key Patterns</h3>
+
+<table>
+    <caption data-label="Table 41">Redis Cache Schema</caption>
+    <thead>
+        <tr><th>Pattern</th><th>Type</th><th>TTL</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>quote:{symbol}</td><td>Hash</td><td>60s</td><td>Latest quote snapshot</td></tr>
+        <tr><td>ohlc:{symbol}:{timeframe}</td><td>Hash</td><td>300s</td><td>Current OHLC bar</td></tr>
+        <tr><td>orderbook:{symbol}</td><td>Sorted Set</td><td>30s</td><td>Top 10 bid/ask levels</td></tr>
+        <tr><td>session:{token}</td><td>Hash</td><td>15m</td><td>JWT session data</td></tr>
+        <tr><td>user:{id}:portfolio</td><td>Hash</td><td>60s</td><td>Portfolio summary cache</td></tr>
+        <tr><td>indicator:{key}</td><td>String</td><td>Varies</td><td>Computed indicator values</td></tr>
+        <tr><td>alert:index</td><td>Sorted Set</td><td>-</td><td>Alert condition index</td></tr>
+        <tr><td>ratelimit:{user_id}</td><td>String</td><td>60s</td><td>Rate limiting counters</td></tr>
+    </tbody>
+</table>
+
+<div class="info-box">
+    <div class="info-box-title">Document Version and Maintenance</div>
+    This architecture blueprint is a living document. As the platform evolves, this specification should be updated to reflect implementation decisions, technology changes, and lessons learned. Each significant revision should be versioned and distributed to all engineering stakeholders.
+</div>
+
+</div>
+
+</body>
+</html>
